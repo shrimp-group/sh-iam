@@ -60,7 +60,6 @@ description: 微应用模块知识总索引——涉及微应用编码、模块�
 
 | 子技能         | 路径                     | 适用场景                                                     |
 |-------------|------------------------|----------------------------------------------------------|
-| micro-wxapp | `micro-wxapp/SKILL.md` | 微信小程序模块。小程序登录/用户管理/手机号绑定/配置 CRUD/媒体上传下载                  |
 | micro-wxmp  | `micro-wxmp/SKILL.md`  | 微信公众号模块。公众号配置、OAuth2 登录、消息路由/回复、菜单/素材管理、用户关注/取关、JSAPI 签名 |
 
 ### 基础设施类
@@ -77,7 +76,7 @@ description: 微应用模块知识总索引——涉及微应用编码、模块�
 
 ```
 micro-dict      ← micro-form, micro-mask, micro-seq
-micro-fileos    ← micro-pdf, micro-wxapp
+micro-fileos    ← micro-pdf
 micro-points    ← micro-pay
 ```
 
