@@ -310,6 +310,15 @@ iam_request_record ── 请求日志 (独立)
 
 > 菜单资源接口 `/user/menu/tree`、`/user/menu/tree/ruoyi` 由 AuthPermissionService 按当前用户三级缓存计算授权菜单树（不再返回应用全量菜单）。
 
+### 前端 401 处理协议（ui-core 0.0.31）
+
+```
+首载导航期（刷新 / 新开页）401 或 JWT exp 已过期 → 无提示直跳 /#/login?redirect=原地址
+页面停留期 401 → 弹快捷登录框（不刷新页面），登录成功仅刷新 token Cookie，页面内容保留；失败请求不自动重发
+换人登录 → 整页 reload；密码过期（loginStatus=48）→ 跳门户登录页改密模式（pwdExpired=1&username=）
+403 / 429 不触发登录处理；public 接口 401 不触发（防递归）
+```
+
 ### 用户创建流程 (IamUserService.customCreate)
 
 ```

@@ -107,7 +107,7 @@ import { getToken, setToken } from '@sh/ui-core/utils/auth'
 import { encrypt } from '@sh/ui-core/utils/jsencrypt'
 import { safeTarget } from '@sh/ui-core/utils/safe-target'
 import { runtimeEnv, envSuffix } from '../../env.js'
-import { captchaChart, ssoLogin, ssoAppInfo, resetPassword } from '@/api/sso'
+import { captchaChart, portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
 import EyeBuddies from '@/components/eye-buddies.vue'
 
 const title = ref(runtimeEnv.title)
@@ -203,7 +203,12 @@ function resolveAppCode() {
 
 // 按目标应用拉取标题与背景：失败或未配置时静默回退默认标题，不阻塞登录
 onMounted(() => {
-  ssoAppInfo(resolveAppCode()).then(res => {
+  // 快捷登录框密码过期跳入（pwdExpired=1）：预填账号并直接进入改密模式
+  if (route.query.pwdExpired === '1') {
+    loginForm.value.username = route.query.username
+    toChangePassword()
+  }
+  portalAppInfo(resolveAppCode()).then(res => {
     const appName = res.data?.appName
     if (!appName) { return }
     title.value = appName + '-单点登录' + envSuffix
@@ -217,7 +222,7 @@ function handleLogin() {
     if (valid) {
       loading.value = true
       // 门户自持登录：RSA 加密密码调门户登录接口，token 写父域 Cookie（由包内 auth.js 承担）
-      ssoLogin({
+      portalLogin({
         username: loginForm.value.username.trim(),
         password: encrypt(loginForm.value.password),
         captchaCode: loginForm.value.captchaCode,
