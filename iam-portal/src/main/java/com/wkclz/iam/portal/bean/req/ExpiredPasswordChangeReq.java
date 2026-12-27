@@ -25,15 +25,15 @@ public class ExpiredPasswordChangeReq implements Serializable {
     @Schema(description = "新密码（RSA 密文）", requiredMode = Schema.RequiredMode.REQUIRED)
     private String newPassword;
 
-    @Schema(description = "验证码方案，image 图片验证码（缺省）/ tianai 行为验证码")
+    @Schema(description = "验证码方案，pow 工作量证明（缺省按 image 图片验证码，tianai 为历史兼容值）")
     private String captchaType;
 
-    @Schema(description = "验证码ID，image 方案与 captchaCode 配套必填，tianai 方案与 captchaTrack 配套必填")
+    @Schema(description = "验证码ID，image 方案与 captchaCode 配套必填，pow/tianai 方案与 captchaTrack 配套必填")
     private String captchaId;
 
     @Schema(description = "图片验证码，image 方案下与 captchaId 配套必填")
     private String captchaCode;
 
-    @Schema(description = "TIANAI 二次校验数据 JSON，captchaType=tianai 时必填")
+    @Schema(description = "TIANAI 二次校验数据 JSON（POW nonce 串/滑块 track），captchaType=pow/tianai 时必填")
     private String captchaTrack;
 }

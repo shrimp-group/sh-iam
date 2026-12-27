@@ -23,7 +23,7 @@ import java.nio.charset.StandardCharsets;
  * {@link AuthCacheManager#applyCommand}（时间戳去重在 Manager 内完成）做本地缓存精确清理。
  *
  * <p>channel 与发布端（PermissionChangePublisher）一致，取 {@code iam.auth.change.channel}。
- * RedisMessageListenerContainer 由 sh-redis RedisConfig 注册；容器缺失时（极简测试上下文等）
+ * RedisMessageListenerContainer 由 Spring Boot data-redis 自动配置注册；容器缺失时（极简测试上下文等）
  * 优雅降级跳过订阅，跨实例通知依赖 TTL 硬界兜底。</p>
  *
  * @author shrimp

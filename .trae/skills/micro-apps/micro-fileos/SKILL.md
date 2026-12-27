@@ -257,7 +257,7 @@ sh:
 
 - `sh-core`：BaseEntity、ValidationException、R 返回对象、UserContext
 - `sh-mybatis`：BaseService、BaseMapper、PageQuery
-- `sh-redis`：StringRedisTemplate、RedisMessageListenerContainer
+- `sh-redis`：StringRedisTemplate、StreamMessageListenerContainer（RedisMessageListenerContainer 由 Spring Boot 自动注册）
 - `sh-spring`：Sys（环境信息）
 - `sh-web`：ErrorHandler
 - `sh-xxljob`：@XxlJob（分片上传清理任务）

@@ -242,9 +242,9 @@ synchronized + 3 秒防抖 → 查询 DB → 重建 CACHE_DICT
 
 ## 依赖关系
 
-| 依赖               | 用途                                                |
-|------------------|---------------------------------------------------|
-| sh-core          | BaseEntity、ValidationException、R 返回对象             |
+| 依赖             | 用途                                                |
+|------------------|-----------------------------------------------------|
+| sh-core          | BaseEntity、ValidationException、R 返回对象         |
 | sh-mybatis       | BaseService、BaseMapper、PageQuery                  |
-| sh-redis         | StringRedisTemplate、RedisMessageListenerContainer |
-| iam-contract-api | PrincipalContext（paste 操作获取当前用户编码）                |
+| sh-redis         | StringRedisTemplate、StreamMessageListenerContainer |
+| iam-contract-api | PrincipalContext（paste 操作获取当前用户编码）      |

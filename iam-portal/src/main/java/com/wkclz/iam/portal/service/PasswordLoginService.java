@@ -267,25 +267,32 @@ public class PasswordLoginService {
     // ========== 内部方法 ==========
 
     /**
-     * 验证码参数齐备判断：tianai 方案要求 captchaId + captchaTrack，其他方案要求 captchaId + captchaCode。
+     * 验证码参数齐备判断：pow/tianai 方案要求 captchaId + captchaTrack，其他方案要求 captchaId + captchaCode。
      */
     private boolean captchaParamsReady(String captchaType, String captchaId, String captchaCode, String captchaTrack) {
         if (StringUtils.isBlank(captchaId)) {
             return false;
         }
-        return "tianai".equals(captchaType)
+        return isTianaiCaptcha(captchaType)
             ? StringUtils.isNotBlank(captchaTrack)
             : StringUtils.isNotBlank(captchaCode);
     }
 
     /**
-     * 双方案验证码校验：tianai 委托 TIANAI 二次校验，其他/缺省走图片验证码。
+     * 双方案验证码校验：pow/tianai 委托 TIANAI 二次校验，其他/缺省走图片验证码。
      */
     private boolean verifyCaptcha(String captchaType, String captchaId, String captchaCode, String captchaTrack) {
-        if ("tianai".equals(captchaType)) {
+        if (isTianaiCaptcha(captchaType)) {
             return captchaService.verifyTianai(captchaId, captchaTrack);
         }
         return captchaService.verify(captchaId, captchaCode);
+    }
+
+    /**
+     * pow 为当前方案值，tianai 为历史兼容值，两者均走 TIANAI matching 通道。
+     */
+    private static boolean isTianaiCaptcha(String captchaType) {
+        return "pow".equals(captchaType) || "tianai".equals(captchaType);
     }
 
     /**

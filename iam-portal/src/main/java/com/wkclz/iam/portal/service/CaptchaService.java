@@ -27,11 +27,12 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 验证码服务 — 图片验证码生成 + Redis 原子校验；TIANAI 行为验证码生成 + 二次校验。
+ * 验证码服务 — 图片验证码生成 + Redis 原子校验；TIANAI POW 工作量证明生成 + 二次校验。
  *
  * <p>图片验证码存入 Redis，Key 为 {@code iam:captcha:{captchaId}}，TTL 5min，
  * 校验使用 Redis 的 get-and-delete 实现一次性消费。
- * TIANAI 验证码委托 {@link ImageCaptchaApplication}，校验一次性消费。</p>
+ * TIANAI POW 验证码委托 {@link ImageCaptchaApplication}，matching 校验一次性消费，
+ * 校验类型取自生成时缓存，POW/滑块自动分流。</p>
  */
 @Service
 public class CaptchaService {
@@ -83,16 +84,16 @@ public class CaptchaService {
     }
 
     /**
-     * TIANAI 行为验证码生成（滑块），渲染数据 JSON 透传，不拆散字段。
+     * TIANAI POW 工作量证明生成，ImageCaptchaVO JSON 透传（含 id/type 与 data.POW 参数 [difficulty, saltLen, num]，无图片）。
      */
     public TianaiCaptchaResp generateTianai() {
-        ApiResponse<ImageCaptchaVO> response = imageCaptchaApplication.generateCaptcha(CaptchaTypeConstant.SLIDER);
+        ApiResponse<ImageCaptchaVO> response = imageCaptchaApplication.generateCaptcha(CaptchaTypeConstant.POW);
         if (!response.isSuccess() || response.getData() == null) {
             log.error("Tianai captcha generate failed: code={}, msg={}", response.getCode(), response.getMsg());
             throw SystemException.of("行为验证码生成失败");
         }
         ImageCaptchaVO vo = response.getData();
-        log.info("Tianai captcha generated: captchaId={}", vo.getId());
+        log.info("Tianai captcha generated: captchaId={}, type={}", vo.getId(), vo.getType());
 
         TianaiCaptchaResp resp = new TianaiCaptchaResp();
         resp.setCaptchaId(vo.getId());
@@ -101,7 +102,7 @@ public class CaptchaService {
     }
 
     /**
-     * TIANAI 行为验证码二次校验，校验一次性消费。
+     * TIANAI 验证码二次校验（POW nonce 串 / 滑块 track，按缓存类型自动分流），一次性消费。
      */
     public boolean verifyTianai(String captchaId, String captchaTrack) {
         if (StringUtils.isBlank(captchaId) || StringUtils.isBlank(captchaTrack)) {
