@@ -37,15 +37,17 @@
         </div>
         <el-divider />
         <div style="float: right;">
+          <a class="link-type" @click="toChangePassword">修改密码</a>
+          <el-divider direction="vertical" />
           <a class="link-type" :href="'/#/register'">立即注册</a>
         </div>
       </el-form-item>
     </el-form>
-    <!-- 改密模式：密码过期自助修改，验证码恒显 -->
+    <!-- 改密模式：登录页常驻改密入口（未过期亦可改密），验证码恒显 -->
     <el-form v-else ref="changePwdRef" :model="changeForm" :rules="changePwdRules" class="login-form">
       <h3 class="title">修改密码</h3>
-      <el-form-item>
-        <el-input v-model="loginForm.username" type="text" size="large" auto-complete="off" placeholder="账号" :prefix-icon="User" disabled />
+      <el-form-item prop="username">
+        <el-input v-model="loginForm.username" type="text" size="large" auto-complete="off" placeholder="账号" :prefix-icon="User" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleChangePassword" />
       </el-form-item>
       <el-form-item prop="oldPassword">
         <el-input v-model="changeForm.oldPassword" :type="passwordVisible ? 'text' : 'password'" size="large" auto-complete="off" placeholder="旧密码" :prefix-icon="Lock" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleChangePassword">
@@ -260,7 +262,7 @@ function handleLogin() {
   })
 }
 
-// 进入改密模式：清空旧验证码输入并刷新（改密模式验证码恒显）
+// 进入改密模式：常驻入口/过期入口共用；清空旧验证码输入并刷新（改密模式验证码恒显）
 function toChangePassword() {
   mode.value = 'change'
   loginForm.value.captchaCode = undefined
@@ -274,6 +276,11 @@ function backToLogin() {
 }
 
 function handleChangePassword() {
+  // 账号绑定 loginForm（改密模式可编辑），空值在提交前拦截
+  if (!loginForm.value.username || !loginForm.value.username.trim()) {
+    loginMessage.value = '请输入您的账号'
+    return
+  }
   proxy.$refs.changePwdRef.validate(valid => {
     if (valid) {
       changeLoading.value = true
