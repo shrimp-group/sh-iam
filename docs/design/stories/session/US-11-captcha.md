@@ -125,7 +125,9 @@ class CaptchaResult {
 
 ### 前端（iam-portal-ui）
 
-- 引入 `kite-captcha-vue` `0.2.2`（基于 tianai-captcha 的 Vue3 组件，npm 无官方 tianai-captcha 包）
+- 引入 `kite-captcha-vue` `0.2.2`（基于 tianai-captcha 的 Vue3 组件，npm 无官方 tianai-captcha 包）+ `vue-i18n` `11.7.1`
+  （kite dist 无条件 import 但未声明该依赖，需显式补充）
+- `main.js` 中 `app.use(i18n)` 装配 kite 内置 i18n 实例（须在同步代码内完成，路由初始导航微任务晚于此行）
 - 新增 `src/components/tianai-captcha.vue` 封装滑块弹窗
 - `login.vue` 固定渲染 TIANAI 滑块：登录模式在登录失败（`loginStatus ≠ 0`）后展示验证入口，改密模式入口恒显；提交固定携带
   `captchaType` / `captchaId` / `captchaTrack`
