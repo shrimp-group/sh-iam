@@ -17,3 +17,6 @@ export const portalRegister = (data) => {
 export const portalAppInfo = (appCode) => {
   return request({url: '/iam-portal/public/sso/app-info', method: 'get', params: {appCode}})
 }
+
+// 验证码：tianai 拉取滑块渲染数据
+export const tianaiCaptcha = () => request({url: '/iam-portal/public/captcha/tianai', method: 'get'})

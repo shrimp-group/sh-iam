@@ -72,6 +72,8 @@ public class PasswordLoginService {
         String username = loginReq.getUsername();
         String captchaCode = loginReq.getCaptchaCode();
         String captchaId = loginReq.getCaptchaId();
+        String captchaType = loginReq.getCaptchaType();
+        String captchaTrack = loginReq.getCaptchaTrack();
         String clientIp = IpHelper.getOriginIp(request);
         String userAgent = request.getHeader("User-Agent");
 
@@ -89,14 +91,14 @@ public class PasswordLoginService {
         param.setAuthType(AuthType.PASSWORD.name());
         IamLoginRecord lastLoginIn1Hour = ssoLoginRecordMapper.getLastLoginIn1Hour(param);
         if (lastLoginIn1Hour != null && lastLoginIn1Hour.getLoginStatus() != 0
-            && (StringUtils.isBlank(captchaCode) || StringUtils.isBlank(captchaId))) {
+            && !captchaParamsReady(captchaType, captchaId, captchaCode, captchaTrack)) {
             log.info("用户 {} 1h 内有失败记录，需要验证码", username);
             return failResp(LoginStatus.NEED_CAPTCHA, LoginStatus.NEED_CAPTCHA, username, clientIp, userAgent);
         }
 
         // 验证码校验
         if (StringUtils.isNotBlank(captchaId)) {
-            if (!captchaService.verify(captchaId, captchaCode)) {
+            if (!verifyCaptcha(captchaType, captchaId, captchaCode, captchaTrack)) {
                 log.info("Captcha verify failed for user: {}", username);
                 return failResp(LoginStatus.INVALID_CAPTCHA, LoginStatus.INVALID_CAPTCHA, username, clientIp, userAgent);
             }
@@ -210,7 +212,7 @@ public class PasswordLoginService {
     }
 
     /**
-     * 密码过期自助修改 — 免登录态公开接口，靠用户名 + 旧密码 + 图片验证码建立身份信任。
+     * 密码过期自助修改 — 免登录态公开接口，靠用户名 + 旧密码 + 验证码建立身份信任。
      *
      * <p>流程：RSA 解密 → 验证码校验（一次性消费）→ 定位用户 → 旧密码校验 → 新旧密码相同检查 →
      * doUpdatePassword（强度校验 → 历史密码检查 → 改密 → 会话失效 → 事件）。</p>
@@ -232,8 +234,8 @@ public class PasswordLoginService {
             }
         }
 
-        // 验证码校验（必填，Redis get-and-delete 一次性消费）
-        if (!captchaService.verify(req.getCaptchaId(), req.getCaptchaCode())) {
+        // 验证码校验（按 captchaType 分支，一次性消费）
+        if (!verifyCaptcha(req.getCaptchaType(), req.getCaptchaId(), req.getCaptchaCode(), req.getCaptchaTrack())) {
             throw UserException.of("验证码错误或已失效");
         }
 
@@ -263,6 +265,28 @@ public class PasswordLoginService {
     }
 
     // ========== 内部方法 ==========
+
+    /**
+     * 验证码参数齐备判断：tianai 方案要求 captchaId + captchaTrack，其他方案要求 captchaId + captchaCode。
+     */
+    private boolean captchaParamsReady(String captchaType, String captchaId, String captchaCode, String captchaTrack) {
+        if (StringUtils.isBlank(captchaId)) {
+            return false;
+        }
+        return "tianai".equals(captchaType)
+            ? StringUtils.isNotBlank(captchaTrack)
+            : StringUtils.isNotBlank(captchaCode);
+    }
+
+    /**
+     * 双方案验证码校验：tianai 委托 TIANAI 二次校验，其他/缺省走图片验证码。
+     */
+    private boolean verifyCaptcha(String captchaType, String captchaId, String captchaCode, String captchaTrack) {
+        if ("tianai".equals(captchaType)) {
+            return captchaService.verifyTianai(captchaId, captchaTrack);
+        }
+        return captchaService.verify(captchaId, captchaCode);
+    }
 
     /**
      * 改密公共收尾：新密码强度校验 → 历史密码检查 → 编码并更新密码（乐观锁）→ 记录变更历史 → 全会话失效 → 发布 PasswordChangedEvent。

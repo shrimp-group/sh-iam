@@ -1,7 +1,15 @@
 package com.wkclz.iam.portal.service;
 
+import cloud.tianai.captcha.application.ImageCaptchaApplication;
+import cloud.tianai.captcha.application.vo.ImageCaptchaVO;
+import cloud.tianai.captcha.common.constant.CaptchaTypeConstant;
+import cloud.tianai.captcha.common.response.ApiResponse;
+import cloud.tianai.captcha.validator.common.model.dto.ImageCaptchaTrack;
+import com.alibaba.fastjson2.JSON;
 import com.wkclz.core.exception.SystemException;
 import com.wkclz.iam.portal.bean.resp.PictureCaptchaResp;
+import com.wkclz.iam.portal.bean.resp.TianaiCaptchaResp;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +27,11 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 验证码服务 — 图形验证码生成 + Redis 原子校验。
+ * 验证码服务 — 图片验证码生成 + Redis 原子校验；TIANAI 行为验证码生成 + 二次校验。
  *
- * <p>验证码存入 Redis，Key 为 {@code iam:captcha:{captchaId}}，TTL 5min。
- * 校验使用 Redis 的 get-and-delete 实现一次性消费。</p>
+ * <p>图片验证码存入 Redis，Key 为 {@code iam:captcha:{captchaId}}，TTL 5min，
+ * 校验使用 Redis 的 get-and-delete 实现一次性消费。
+ * TIANAI 验证码委托 {@link ImageCaptchaApplication}，校验一次性消费。</p>
  */
 @Service
 public class CaptchaService {
@@ -39,6 +48,8 @@ public class CaptchaService {
 
     @Autowired
     private StringRedisTemplate redisTemplate;
+    @Autowired
+    private ImageCaptchaApplication imageCaptchaApplication;
 
     public PictureCaptchaResp generate() {
         String captchaCode = generateCaptchaCode();
@@ -69,6 +80,45 @@ public class CaptchaService {
             log.debug("Captcha mismatch: captchaId={}, expected={}, actual={}", captchaId, storedCode, captchaCode);
         }
         return matched;
+    }
+
+    /**
+     * TIANAI 行为验证码生成（滑块），渲染数据 JSON 透传，不拆散字段。
+     */
+    public TianaiCaptchaResp generateTianai() {
+        ApiResponse<ImageCaptchaVO> response = imageCaptchaApplication.generateCaptcha(CaptchaTypeConstant.SLIDER);
+        if (!response.isSuccess() || response.getData() == null) {
+            log.error("Tianai captcha generate failed: code={}, msg={}", response.getCode(), response.getMsg());
+            throw SystemException.of("行为验证码生成失败");
+        }
+        ImageCaptchaVO vo = response.getData();
+        log.info("Tianai captcha generated: captchaId={}", vo.getId());
+
+        TianaiCaptchaResp resp = new TianaiCaptchaResp();
+        resp.setCaptchaId(vo.getId());
+        resp.setCaptchaData(JSON.toJSONString(vo));
+        return resp;
+    }
+
+    /**
+     * TIANAI 行为验证码二次校验，校验一次性消费。
+     */
+    public boolean verifyTianai(String captchaId, String captchaTrack) {
+        if (StringUtils.isBlank(captchaId) || StringUtils.isBlank(captchaTrack)) {
+            return false;
+        }
+        try {
+            ImageCaptchaTrack track = JSON.parseObject(captchaTrack, ImageCaptchaTrack.class);
+            ApiResponse<?> response = imageCaptchaApplication.matching(captchaId, track);
+            if (!response.isSuccess()) {
+                log.info("Tianai captcha verify failed: captchaId={}", captchaId);
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            log.error("Tianai captcha verify error: captchaId={}", captchaId, e);
+            return false;
+        }
     }
 
     // ========== 图形绘制 ==========

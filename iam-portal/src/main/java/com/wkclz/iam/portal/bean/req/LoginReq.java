@@ -21,9 +21,15 @@ public class LoginReq implements Serializable {
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 
-    @Schema(description = "验证码")
-    private String captchaCode;
+    @Schema(description = "验证码方案，image 图片验证码（缺省）/ tianai 行为验证码")
+    private String captchaType;
 
     @Schema(description = "验证码ID")
     private String captchaId;
+
+    @Schema(description = "验证码")
+    private String captchaCode;
+
+    @Schema(description = "TIANAI 二次校验数据 JSON，captchaType=tianai 时必填")
+    private String captchaTrack;
 }

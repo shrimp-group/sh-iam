@@ -7,7 +7,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 密码过期自助修改请求 — 免登录态，靠用户名 + 旧密码 + 图片验证码建立身份信任。
+ * 密码过期自助修改请求 — 免登录态，靠用户名 + 旧密码 + 验证码建立身份信任。
  */
 @Data
 @Schema(description = "密码过期自助修改请求")
@@ -25,11 +25,15 @@ public class ExpiredPasswordChangeReq implements Serializable {
     @Schema(description = "新密码（RSA 密文）", requiredMode = Schema.RequiredMode.REQUIRED)
     private String newPassword;
 
-    @NotBlank(message = "验证码ID不能为空")
-    @Schema(description = "验证码ID", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "验证码方案，image 图片验证码（缺省）/ tianai 行为验证码")
+    private String captchaType;
+
+    @Schema(description = "验证码ID，image 方案与 captchaCode 配套必填，tianai 方案与 captchaTrack 配套必填")
     private String captchaId;
 
-    @NotBlank(message = "验证码不能为空")
-    @Schema(description = "验证码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "图片验证码，image 方案下与 captchaId 配套必填")
     private String captchaCode;
+
+    @Schema(description = "TIANAI 二次校验数据 JSON，captchaType=tianai 时必填")
+    private String captchaTrack;
 }

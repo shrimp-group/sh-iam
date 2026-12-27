@@ -1,8 +1,9 @@
 <!-- CAS 登录页（应用功能：自 @sh/ui-core LoginView 0.0.8 迁回归属门户）：
      登录态经包内 user store 写父域 Cookie；成功后按 redirect 回跳（子系统整页跳，站内路由跳）；
-     验证码默认不展示，仅登录失败（后端正常响应 loginStatus≠0）时拉取；
+     验证码为 TIANAI 滑块方案：登录默认不展示，仅登录失败（后端正常响应 loginStatus≠0）后展示入口；
      改密入口常驻（未过期亦可改密），密码过期（loginStatus=48）在提示区额外给改密链接；
-     改密模式账号可编辑（预填登录表单账号），验证码恒显，失败/异常即刷新； -->
+     改密模式账号可编辑（预填登录表单账号），滑块入口恒显，失败/异常即重置验证状态；
+     提交固定携带 captchaType=tianai + captchaId + captchaTrack； -->
 <template>
   <div class="login" :style="loginBgp ? { backgroundImage: 'url(' + loginBgp + ')' } : undefined">
     <!-- 左侧装饰：动画小人（纯装饰，随鼠标/输入状态/密码可见性互动，小屏隐藏） -->
@@ -22,9 +23,10 @@
           </template>
         </el-input>
       </el-form-item>
-      <el-form-item prop="captchaCode" v-if="loginForm.captchaId">
-        <el-input v-model="loginForm.captchaCode" size="large" auto-complete="off" placeholder="验证码" style="width: 63%" :prefix-icon="Key" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleLogin" />
-        <div class="login-code"><img :src="codeUrl" @click="getCode" class="login-code-img"/></div>
+      <el-form-item v-if="tianaiRequired">
+        <el-button :type="tianaiVerified ? 'success' : 'primary'" plain size="large" style="width:100%;" :disabled="tianaiVerified" @click.prevent="startTianaiVerify">
+          {{ tianaiVerified ? '已完成验证' : '点击进行验证' }}
+        </el-button>
       </el-form-item>
       <el-form-item style="width:100%;">
         <el-button :loading="loading" size="large" type="primary" style="width:100%;" @click.prevent="handleLogin">
@@ -80,8 +82,9 @@
         </el-input>
       </el-form-item>
       <el-form-item>
-        <el-input v-model="loginForm.captchaCode" size="large" auto-complete="off" placeholder="验证码" style="width: 63%" :prefix-icon="Key" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleChangePassword" />
-        <div class="login-code"><img :src="codeUrl" @click="getCode" class="login-code-img"/></div>
+        <el-button :type="tianaiVerified ? 'success' : 'primary'" plain size="large" style="width:100%;" :disabled="tianaiVerified" @click.prevent="startTianaiVerify">
+          {{ tianaiVerified ? '已完成验证' : '点击进行验证' }}
+        </el-button>
       </el-form-item>
       <el-form-item style="width:100%;">
         <el-button :loading="changeLoading" size="large" type="primary" style="width:100%;" @click.prevent="handleChangePassword">
@@ -97,6 +100,8 @@
         </div>
       </el-form-item>
     </el-form>
+    <!-- TIANAI 滑块弹窗：登录/改密共用一个实例 -->
+    <tianai-captcha ref="tianaiRef" @matched="onTianaiMatched" />
     <!--  底部  -->
     <div class="el-login-footer">
       <span>{{ footerContent }}</span>
@@ -105,13 +110,14 @@
 </template>
 
 <script setup>
-import { User, Lock, Key, View, Hide } from '@element-plus/icons-vue'
+import { User, Lock, View, Hide } from '@element-plus/icons-vue'
 import { getToken, setToken } from '@sh/ui-core/utils/auth'
 import { encrypt } from '@sh/ui-core/utils/jsencrypt'
 import { safeTarget } from '@sh/ui-core/utils/safe-target'
 import { runtimeEnv, envSuffix } from '../../env.js'
-import { captchaChart, portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
+import { portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
 import EyeBuddies from '@/components/eye-buddies.vue'
+import TianaiCaptcha from '@/components/tianai-captcha.vue'
 
 const title = ref(runtimeEnv.title)
 const loginBgp = ref('')
@@ -123,8 +129,8 @@ const { proxy } = getCurrentInstance()
 const loginForm = ref({
   username: undefined,
   password: undefined,
-  captchaCode: undefined,
-  captchaId: undefined
+  captchaId: undefined,
+  captchaTrack: undefined
 })
 
 const loginMessage = ref(null)
@@ -169,8 +175,12 @@ const changePwdRules = {
   ]
 }
 
-const codeUrl = ref("")
 const loading = ref(false)
+// tianai 登录模式验证入口：登录失败后显示；改密模式恒显
+const tianaiRequired = ref(false)
+// tianai 已完成滑块验证
+const tianaiVerified = ref(false)
+const tianaiRef = ref(null)
 // redirect 取自路由 query（CAS 协议 /#/login?redirect= 落点）
 const redirect = route.query.redirect
 
@@ -224,12 +234,13 @@ function handleLogin() {
   proxy.$refs.loginRef.validate(valid => {
     if (valid) {
       loading.value = true
+      // 提交固定携带 tianai 滑块校验数据
+      const captchaParams = { captchaType: 'tianai', captchaId: loginForm.value.captchaId, captchaTrack: loginForm.value.captchaTrack }
       // 门户自持登录：RSA 加密密码调门户登录接口，token 写父域 Cookie（由包内 auth.js 承担）
       portalLogin({
         username: loginForm.value.username.trim(),
         password: encrypt(loginForm.value.password),
-        captchaCode: loginForm.value.captchaCode,
-        captchaId: loginForm.value.captchaId
+        ...captchaParams
       }).then((res) => {
         if (res.data?.token) {
           setToken(res.data.token)
@@ -239,13 +250,13 @@ function handleLogin() {
           // 密码过期：固定提示文案并给改密入口，不自动切表单
           loginMessage.value = '密码已过期，请修改密码后登录'
           expiredTip.value = true
-          getCode()
+          refreshCaptcha()
           return;
         }
         expiredTip.value = false
         if (res.data?.loginStatus !== 0) {
-          // 登录失败（后端正常响应）：拉取验证码并展示
-          getCode()
+          // 登录失败（后端正常响应）：重置滑块验证状态并展示入口
+          refreshCaptcha()
           return;
         }
         // 成功，600ms后按 redirect 回跳（无 redirect 时回门户首页）
@@ -253,26 +264,28 @@ function handleLogin() {
           leaveTo(safeTarget(redirect))
         }, 600)
       }).catch(() => {
-        // 接口异常：验证码 Redis 一次性消费，同步刷新
-        getCode()
+        // 接口异常：验证码一次性消费，同步刷新
+        refreshCaptcha()
       }).finally(() => {
         loading.value = false
+        // tianai track 一次性消费：提交后无论成败清空
+        resetTianai()
       })
     }
   })
 }
 
-// 进入改密模式：常驻入口/过期入口共用；清空旧验证码输入并刷新（改密模式验证码恒显）
+// 进入改密模式：常驻入口/过期入口共用；重置滑块验证状态（改密模式入口恒显）
 function toChangePassword() {
   mode.value = 'change'
-  loginForm.value.captchaCode = undefined
-  getCode()
+  resetTianai()
 }
 
-// 返回登录：清空改密字段
+// 返回登录：清空改密字段与 tianai 验证状态
 function backToLogin() {
   mode.value = 'login'
   changeForm.value = { oldPassword: undefined, newPassword: undefined, confirmPassword: undefined }
+  resetTianai()
 }
 
 function handleChangePassword() {
@@ -284,37 +297,56 @@ function handleChangePassword() {
   proxy.$refs.changePwdRef.validate(valid => {
     if (valid) {
       changeLoading.value = true
-      // 新旧密码均 RSA 加密提交；验证码 Redis 一次性消费
+      // 新旧密码均 RSA 加密提交；验证码一次性消费，提交参数口径与登录一致
+      const captchaParams = { captchaType: 'tianai', captchaId: loginForm.value.captchaId, captchaTrack: loginForm.value.captchaTrack }
       resetPassword({
         username: loginForm.value.username.trim(),
         oldPassword: encrypt(changeForm.value.oldPassword),
         newPassword: encrypt(changeForm.value.newPassword),
-        captchaId: loginForm.value.captchaId,
-        captchaCode: loginForm.value.captchaCode
+        ...captchaParams
       }).then(() => {
-        // 改密成功：回登录模式，保留用户名，清空改密字段与验证码，不主动拉验证码
+        // 改密成功：回登录模式，保留用户名，清空改密字段与验证状态，不主动拉验证码
         mode.value = 'login'
         expiredTip.value = false
         loginMessage.value = '密码修改成功，请使用新密码登录'
         changeForm.value = { oldPassword: undefined, newPassword: undefined, confirmPassword: undefined }
-        loginForm.value.captchaCode = undefined
-        loginForm.value.captchaId = undefined
+        resetTianai()
       }).catch((err) => {
         // 业务失败/异常：拦截器已弹出错误详情，提示区同步展示并刷新验证码
         loginMessage.value = err?.message || '密码修改失败，请重试'
-        getCode()
+        refreshCaptcha()
       }).finally(() => {
         changeLoading.value = false
+        // tianai track 一次性消费：提交后无论成败清空
+        resetTianai()
       })
     }
   })
 }
 
-function getCode() {
-  captchaChart().then(res => {
-    codeUrl.value = res.data.base64Image
-    loginForm.value.captchaId = res.data.captchaId
-  })
+// 验证码刷新：重置滑块验证状态并展示入口（登录失败/改密失败后）
+function refreshCaptcha() {
+  tianaiRequired.value = true
+  resetTianai()
+}
+
+// tianai 滑块验证入口：点击弹出滑块，完成回调落 captchaId/captchaTrack
+function startTianaiVerify() {
+  tianaiRef.value?.verify()
+}
+
+function onTianaiMatched(payload) {
+  loginForm.value.captchaId = payload.captchaId
+  loginForm.value.captchaTrack = payload.captchaTrack
+  tianaiVerified.value = true
+}
+
+// tianai 验证一次性消费：提交/失败/切模式后清空验证状态
+function resetTianai() {
+  loginForm.value.captchaId = undefined
+  loginForm.value.captchaTrack = undefined
+  tianaiVerified.value = false
+  tianaiRef.value?.reset()
 }
 
 </script>
@@ -364,15 +396,6 @@ function getCode() {
   text-align: center;
   color: #bfbfbf;
 }
-.login-code {
-  width: 33%;
-  height: 40px;
-  float: right;
-  img {
-    cursor: pointer;
-    vertical-align: middle;
-  }
-}
 
 .el-divider--horizontal {
   margin: 12px 0 0 0;
@@ -390,10 +413,6 @@ function getCode() {
   font-family: Arial;
   font-size: 12px;
   letter-spacing: 1px;
-}
-.login-code-img {
-  height: 40px;
-  padding-left: 12px;
 }
 .pwd-toggle {
   cursor: pointer;
