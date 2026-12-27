@@ -1,7 +1,8 @@
 <!-- CAS 登录页（应用功能：自 @sh/ui-core LoginView 0.0.8 迁回归属门户）：
      登录态经包内 user store 写父域 Cookie；成功后按 redirect 回跳（子系统整页跳，站内路由跳）；
      验证码默认不展示，仅登录失败（后端正常响应 loginStatus≠0）时拉取；
-     密码过期（loginStatus=48）在提示区给改密入口，切改密模式自助修改；改密模式验证码恒显，失败/异常即刷新； -->
+     改密入口常驻（未过期亦可改密），密码过期（loginStatus=48）在提示区额外给改密链接；
+     改密模式账号可编辑（预填登录表单账号），验证码恒显，失败/异常即刷新； -->
 <template>
   <div class="login" :style="loginBgp ? { backgroundImage: 'url(' + loginBgp + ')' } : undefined">
     <!-- 左侧装饰：动画小人（纯装饰，随鼠标/输入状态/密码可见性互动，小屏隐藏） -->
