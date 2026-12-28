@@ -1,9 +1,8 @@
 <!-- CAS 登录页（应用功能：自 @sh/ui-core LoginView 0.0.8 迁回归属门户）：
      登录态经包内 user store 写父域 Cookie；成功后按 redirect 回跳（子系统整页跳，站内路由跳）；
-     验证码为 POW 工作量证明方案：提交前自动无感求解（拉参数 → Worker 计算 nonce），无用户交互验证 UI；
+     验证码默认不展示，仅登录失败（后端正常响应 loginStatus≠0）时拉取；
      改密入口常驻（未过期亦可改密），密码过期（loginStatus=48）在提示区额外给改密链接；
-     改密模式账号可编辑（预填登录表单账号）；
-     提交固定携带 captchaType=pow + captchaId + captchaTrack（POW 一次性消费，每次提交前现求现用）； -->
+     改密模式账号可编辑（预填登录表单账号），验证码恒显，失败/异常即刷新； -->
 <template>
   <div class="login" :style="loginBgp ? { backgroundImage: 'url(' + loginBgp + ')' } : undefined">
     <!-- 左侧装饰：动画小人（纯装饰，随鼠标/输入状态/密码可见性互动，小屏隐藏） -->
@@ -23,6 +22,10 @@
           </template>
         </el-input>
       </el-form-item>
+      <el-form-item prop="captchaCode" v-if="loginForm.captchaId">
+        <el-input v-model="loginForm.captchaCode" size="large" auto-complete="off" placeholder="验证码" style="width: 63%" :prefix-icon="Key" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleLogin" />
+        <div class="login-code"><img :src="codeUrl" @click="getCode" class="login-code-img"/></div>
+      </el-form-item>
       <el-form-item style="width:100%;">
         <el-button :loading="loading" size="large" type="primary" style="width:100%;" @click.prevent="handleLogin">
           <span v-if="loading">登 录 中...</span>
@@ -40,7 +43,7 @@
         </div>
       </el-form-item>
     </el-form>
-    <!-- 改密模式：登录页常驻改密入口（未过期亦可改密），提交前同样自动求解 POW -->
+    <!-- 改密模式：登录页常驻改密入口（未过期亦可改密），验证码恒显 -->
     <el-form v-else ref="changePwdRef" :model="changeForm" :rules="changePwdRules" class="login-form">
       <h3 class="title">修改密码</h3>
       <el-form-item prop="username">
@@ -77,6 +80,10 @@
         </el-input>
       </el-form-item>
       <el-form-item>
+        <el-input v-model="loginForm.captchaCode" size="large" auto-complete="off" placeholder="验证码" style="width: 63%" :prefix-icon="Key" @focus="isTyping = true" @blur="isTyping = false" @keyup.enter="handleChangePassword" />
+        <div class="login-code"><img :src="codeUrl" @click="getCode" class="login-code-img"/></div>
+      </el-form-item>
+      <el-form-item style="width:100%;">
         <el-button :loading="changeLoading" size="large" type="primary" style="width:100%;" @click.prevent="handleChangePassword">
           <span v-if="changeLoading">提交中...</span>
           <span v-else>确认修改</span>
@@ -98,13 +105,12 @@
 </template>
 
 <script setup>
-import { User, Lock, View, Hide } from '@element-plus/icons-vue'
+import { User, Lock, Key, View, Hide } from '@element-plus/icons-vue'
 import { getToken, setToken } from '@sh/ui-core/utils/auth'
 import { encrypt } from '@sh/ui-core/utils/jsencrypt'
 import { safeTarget } from '@sh/ui-core/utils/safe-target'
 import { runtimeEnv, envSuffix } from '../../env.js'
-import { portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
-import { solvePowCaptcha } from '@/utils/pow-captcha'
+import { captchaChart, portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
 import EyeBuddies from '@/components/eye-buddies.vue'
 
 const title = ref(runtimeEnv.title)
@@ -116,7 +122,9 @@ const { proxy } = getCurrentInstance()
 
 const loginForm = ref({
   username: undefined,
-  password: undefined
+  password: undefined,
+  captchaCode: undefined,
+  captchaId: undefined
 })
 
 const loginMessage = ref(null)
@@ -161,6 +169,7 @@ const changePwdRules = {
   ]
 }
 
+const codeUrl = ref("")
 const loading = ref(false)
 // redirect 取自路由 query（CAS 协议 /#/login?redirect= 落点）
 const redirect = route.query.redirect
@@ -211,24 +220,16 @@ onMounted(() => {
   }).catch(() => {})
 })
 
-async function handleLogin() {
-  proxy.$refs.loginRef.validate(async valid => {
+function handleLogin() {
+  proxy.$refs.loginRef.validate(valid => {
     if (valid) {
       loading.value = true
-      let captchaParams
-      try {
-        // 提交前无感求解 POW（拉参数 → Worker 计算 nonce），失败提示重试
-        captchaParams = await solvePowCaptcha()
-      } catch (e) {
-        loginMessage.value = '安全验证失败，请重试'
-        loading.value = false
-        return
-      }
       // 门户自持登录：RSA 加密密码调门户登录接口，token 写父域 Cookie（由包内 auth.js 承担）
       portalLogin({
         username: loginForm.value.username.trim(),
         password: encrypt(loginForm.value.password),
-        ...captchaParams
+        captchaCode: loginForm.value.captchaCode,
+        captchaId: loginForm.value.captchaId
       }).then((res) => {
         if (res.data?.token) {
           setToken(res.data.token)
@@ -238,11 +239,13 @@ async function handleLogin() {
           // 密码过期：固定提示文案并给改密入口，不自动切表单
           loginMessage.value = '密码已过期，请修改密码后登录'
           expiredTip.value = true
+          getCode()
           return;
         }
         expiredTip.value = false
-        // 登录失败（后端正常响应）：POW 一次性消费，下次提交前重新求解
         if (res.data?.loginStatus !== 0) {
+          // 登录失败（后端正常响应）：拉取验证码并展示
+          getCode()
           return;
         }
         // 成功，600ms后按 redirect 回跳（无 redirect 时回门户首页）
@@ -250,7 +253,8 @@ async function handleLogin() {
           leaveTo(safeTarget(redirect))
         }, 600)
       }).catch(() => {
-        // 接口异常静默：错误详情由拦截器提示
+        // 接口异常：验证码 Redis 一次性消费，同步刷新
+        getCode()
       }).finally(() => {
         loading.value = false
       })
@@ -258,9 +262,11 @@ async function handleLogin() {
   })
 }
 
-// 进入改密模式：常驻入口/过期入口共用
+// 进入改密模式：常驻入口/过期入口共用；清空旧验证码输入并刷新（改密模式验证码恒显）
 function toChangePassword() {
   mode.value = 'change'
+  loginForm.value.captchaCode = undefined
+  getCode()
 }
 
 // 返回登录：清空改密字段
@@ -269,43 +275,45 @@ function backToLogin() {
   changeForm.value = { oldPassword: undefined, newPassword: undefined, confirmPassword: undefined }
 }
 
-async function handleChangePassword() {
+function handleChangePassword() {
   // 账号绑定 loginForm（改密模式可编辑），空值在提交前拦截
   if (!loginForm.value.username || !loginForm.value.username.trim()) {
     loginMessage.value = '请输入您的账号'
     return
   }
-  proxy.$refs.changePwdRef.validate(async valid => {
+  proxy.$refs.changePwdRef.validate(valid => {
     if (valid) {
       changeLoading.value = true
-      let captchaParams
-      try {
-        // 提交前无感求解 POW，口径与登录一致；验证码一次性消费
-        captchaParams = await solvePowCaptcha()
-      } catch (e) {
-        loginMessage.value = '安全验证失败，请重试'
-        changeLoading.value = false
-        return
-      }
-      // 新旧密码均 RSA 加密提交
+      // 新旧密码均 RSA 加密提交；验证码 Redis 一次性消费
       resetPassword({
         username: loginForm.value.username.trim(),
         oldPassword: encrypt(changeForm.value.oldPassword),
         newPassword: encrypt(changeForm.value.newPassword),
-        ...captchaParams
+        captchaId: loginForm.value.captchaId,
+        captchaCode: loginForm.value.captchaCode
       }).then(() => {
-        // 改密成功：回登录模式，保留用户名，清空改密字段
+        // 改密成功：回登录模式，保留用户名，清空改密字段与验证码，不主动拉验证码
         mode.value = 'login'
         expiredTip.value = false
         loginMessage.value = '密码修改成功，请使用新密码登录'
         changeForm.value = { oldPassword: undefined, newPassword: undefined, confirmPassword: undefined }
+        loginForm.value.captchaCode = undefined
+        loginForm.value.captchaId = undefined
       }).catch((err) => {
-        // 业务失败/异常：拦截器已弹出错误详情，提示区同步展示
+        // 业务失败/异常：拦截器已弹出错误详情，提示区同步展示并刷新验证码
         loginMessage.value = err?.message || '密码修改失败，请重试'
+        getCode()
       }).finally(() => {
         changeLoading.value = false
       })
     }
+  })
+}
+
+function getCode() {
+  captchaChart().then(res => {
+    codeUrl.value = res.data.base64Image
+    loginForm.value.captchaId = res.data.captchaId
   })
 }
 
@@ -356,6 +364,15 @@ async function handleChangePassword() {
   text-align: center;
   color: #bfbfbf;
 }
+.login-code {
+  width: 33%;
+  height: 40px;
+  float: right;
+  img {
+    cursor: pointer;
+    vertical-align: middle;
+  }
+}
 
 .el-divider--horizontal {
   margin: 12px 0 0 0;
@@ -373,6 +390,10 @@ async function handleChangePassword() {
   font-family: Arial;
   font-size: 12px;
   letter-spacing: 1px;
+}
+.login-code-img {
+  height: 40px;
+  padding-left: 12px;
 }
 .pwd-toggle {
   cursor: pointer;

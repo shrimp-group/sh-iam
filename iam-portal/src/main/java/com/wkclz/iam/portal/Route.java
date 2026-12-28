@@ -9,7 +9,6 @@ public interface Route {
 
     // 登录模块
     String PUBLIC_CAPTCHA_CHART = "/public/captcha/chart";
-    String PUBLIC_CAPTCHA_TIANAI = "/public/captcha/tianai";
     String PUBLIC_SSO_LOGIN = "/public/sso/login";
     String PUBLIC_SSO_LOGOUT = "/public/sso/logout";
     String PUBLIC_SSO_REFRESH_TOKEN = "/public/sso/refresh-token";

@@ -32,18 +32,6 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-        <tianai-captcha.version>1.5.6</tianai-captcha.version>
     </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>cloud.tianai.captcha</groupId>
-                <artifactId>tianai-captcha-springboot-starter</artifactId>
-                <version>${tianai-captcha.version}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
 </project>
