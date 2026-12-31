@@ -46,6 +46,7 @@
           <el-table-column type="selection" width="55" />
           <el-table-column label="ID" prop="id" width="80" v-if="columns.id.visible"/>
           <el-table-column label="应用编码" prop="appCode" width="120"/>
+          <el-table-column label="接口编码" prop="apiCode" width="170"/>
           <el-table-column label="模块" prop="module" width="120"/>
           <el-table-column label="请求方法" prop="apiMethod" width="120">
             <template #default="{row}"><dict-tag :options="API_METHOD" :value="row.apiMethod" /></template>

@@ -55,6 +55,7 @@
                   </div>
                 </template>
               </el-table-column>
+              <el-table-column label="角色编码" prop="roleCode" width="170"/>
               <el-table-column label="是否可申请" prop="applicable" width="100">
                 <template #default="{row}"><dict-tag :options="BOOLEAN" :value="row.applicable" /></template>
               </el-table-column>
@@ -106,6 +107,7 @@
               class="el-table-tree"
             >
               <el-table-column label="角色名称" prop="roleName" min-width="200" />
+              <el-table-column label="角色编码" prop="roleCode" width="170"/>
               <el-table-column label="是否可申请" prop="applicable" width="100">
                 <template #default="{row}"><dict-tag :options="BOOLEAN" :value="row.applicable" /></template>
               </el-table-column>

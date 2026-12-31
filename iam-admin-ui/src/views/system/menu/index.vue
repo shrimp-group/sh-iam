@@ -34,6 +34,7 @@
                   <span>{{ row.menuName }}</span>
                 </template>
               </el-table-column>
+              <el-table-column label="菜单编码" prop="menuCode" width="170"/>
               <el-table-column label="菜单类型" prop="menuType" width="80">
                 <template #default="{row}"><dict-tag :options="MENU_TYPE" :value="row.menuType" /></template>
               </el-table-column>
@@ -142,6 +143,7 @@
                   </div>
                 </template>
               </el-table-column>
+              <el-table-column label="菜单编码" prop="menuCode" width="170"/>
               <el-table-column label="菜单类型" prop="menuType" width="80">
                 <template #default="{row}"><dict-tag :options="MENU_TYPE" :value="row.menuType" /></template>
               </el-table-column>

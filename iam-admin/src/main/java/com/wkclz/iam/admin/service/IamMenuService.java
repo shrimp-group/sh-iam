@@ -367,6 +367,10 @@ public class IamMenuService extends BaseService<IamMenu, IamMenuMapper> {
                 throw ValidationException.of("FIELDS 类型菜单的父级必须是 MENU 类型");
             }
         }
+        // 用户指定编码时校验格式
+        if (StringUtils.isNotBlank(entity.getMenuCode())) {
+            BizCodeChecker.checkMenuCode(entity.getMenuCode());
+        }
         if (StringUtils.isBlank(entity.getMenuCode())) {
             entity.setMenuCode(redisIdGenerator.generateBase32IdWithPrefix("menu_"));
         }

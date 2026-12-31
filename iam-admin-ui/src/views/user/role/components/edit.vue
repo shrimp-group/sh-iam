@@ -36,7 +36,7 @@
       </el-row>
       <el-form-item label="角色编码" prop="roleCode">
         <el-input v-model="form.roleCode" placeholder="不填自动生成" :disabled="!!form.id" />
-        <form-tip text="角色编码，创建时可指定，不填自动生成；创建后不可修改"/>
+        <form-tip text="以 role_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50；创建时可指定，不填自动生成；创建后不可修改"/>
       </el-form-item>
       <el-form-item label="角色名称" prop="roleName">
         <el-input v-model="form.roleName" placeholder="请输入角色名称" />
@@ -77,7 +77,7 @@ const rules = ref({
     { required: true, message: "父角色不能为空", trigger: "blur" }
   ],
   roleCode: [
-    { max: 50, message: "角色编码长度不能超过 50 个字符", trigger: "blur" }
+    { pattern: /^role_[a-z][a-z0-9_]{0,44}$/, message: "角色编码必须以 role_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50", trigger: "blur" }
   ],
   roleName: [
     { required: true, message: "角色名称不能为空", trigger: "blur" },

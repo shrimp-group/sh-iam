@@ -131,6 +131,22 @@ erDiagram
 | apiName | VARCHAR(128) | | API名称 |
 | writeFlag | TINYINT(1) | DEFAULT 0 | 是否写操作 |
 
+### 业务编码规范（apiCode / menuCode / roleCode）
+
+三类业务编码均为权限关联主键（权限链按编码关联而非 id），格式统一为「固定前缀 + 非前缀部分」：
+
+| 编码     | 前缀    | 正则                          | 总长度 |
+|----------|---------|-------------------------------|--------|
+| apiCode  | `api_`  | `^api_[a-z][a-z0-9_]{0,45}$`  | 5-50   |
+| menuCode | `menu_` | `^menu_[a-z][a-z0-9_]{0,44}$` | 6-50   |
+| roleCode | `role_` | `^role_[a-z][a-z0-9_]{0,44}$` | 6-50   |
+
+- 非前缀部分：小写字母开头，仅允许小写字母、数字、下划线
+- 新增（create）：编码可指定（校验格式，校验工具 `iam-admin` 的 `BizCodeChecker`），不填自动生成（
+  `RedisIdGenerator.generateBase32IdWithPrefix`，前缀 + Base32 全小写字母数字，天然合规）
+- 修改（update）：编码不可维护（服务层置 null 忽略），编码创建后不变
+- 批量新增（batchCreate）：编码全部自动生成；导入（import）：不校验格式（保持导出→导入闭环兼容）
+
 ## 索引设计
 
 ### 用户表索引

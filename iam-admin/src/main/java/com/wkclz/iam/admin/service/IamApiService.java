@@ -455,6 +455,10 @@ public class IamApiService extends BaseService<IamApi, IamApiMapper> {
     @Transactional(rollbackFor = Exception.class)
     public IamApi create(IamApi entity) {
         log.info("创建API, entity={}", entity);
+        // 用户指定编码时校验格式
+        if (StringUtils.isNotBlank(entity.getApiCode())) {
+            BizCodeChecker.checkApiCode(entity.getApiCode());
+        }
         if (StringUtils.isBlank(entity.getApiCode())) {
             entity.setApiCode(redisIdGenerator.generateBase32IdWithPrefix("api_"));
         }

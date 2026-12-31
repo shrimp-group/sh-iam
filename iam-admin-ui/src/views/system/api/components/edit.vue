@@ -8,7 +8,7 @@
             <el-col :span="12">
               <el-form-item label="接口编码" prop="apiCode">
                 <el-input v-model="form.apiCode" placeholder="不填自动生成" :disabled="!!form.id" />
-                <form-tip text="接口编码，创建时可指定，不填自动生成；创建后不可修改"/>
+                <form-tip text="以 api_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50；创建时可指定，不填自动生成；创建后不可修改"/>
               </el-form-item>
               <el-form-item label="模块" prop="module">
                 <el-input v-model="form.module" placeholder="请输入模块" />
@@ -156,7 +156,7 @@ const rules = ref({
     { min: 2, max: 20, message: "应用编码长度应在 2-20 个字符之间", trigger: "blur" }
   ],
   apiCode: [
-    { min: 2, max: 50, message: "路由映射编码长度应在 2-50 个字符之间", trigger: "blur" }
+    { pattern: /^api_[a-z][a-z0-9_]{0,45}$/, message: "接口编码必须以 api_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50", trigger: "blur" }
   ],
   apiMethod: [
     { required: true, message: "路由映射方法不能为空", trigger: "blur" },

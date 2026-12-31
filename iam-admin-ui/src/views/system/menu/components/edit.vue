@@ -29,7 +29,7 @@
           </el-row>
           <el-form-item label="菜单编码" prop="menuCode">
             <el-input v-model="form.menuCode" placeholder="不填自动生成" :disabled="!!form.id" />
-            <form-tip text="菜单编码，创建时可指定，不填自动生成；创建后不可修改"/>
+            <form-tip text="以 menu_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50；创建时可指定，不填自动生成；创建后不可修改"/>
           </el-form-item>
           <el-form-item label="排序" prop="sort">
             <el-input-number v-model="form.sort" placeholder="请输入排序" />
@@ -169,7 +169,7 @@ const rules = ref({
     { required: true, message: "菜单类型不能为空", trigger: "blur" },
   ],
   menuCode: [
-    { max: 50, message: "菜单编码长度不能超过 50 个字符", trigger: "blur" }
+    { pattern: /^menu_[a-z][a-z0-9_]{0,44}$/, message: "菜单编码必须以 menu_ 开头，非前缀部分仅允许小写字母、数字、下划线，总长不超过 50", trigger: "blur" }
   ],
   buttonCode: [
     { required: true, message: "按钮编码不能为空", trigger: "blur" },

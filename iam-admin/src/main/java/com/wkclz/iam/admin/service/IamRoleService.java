@@ -83,6 +83,10 @@ public class IamRoleService extends BaseService<IamRole, IamRoleMapper> {
     @Transactional(rollbackFor = Exception.class)
     public IamRole create(IamRole entity) {
         log.info("创建角色, entity={}", entity);
+        // 用户指定编码时校验格式
+        if (StringUtils.isNotBlank(entity.getRoleCode())) {
+            BizCodeChecker.checkRoleCode(entity.getRoleCode());
+        }
         if (StringUtils.isBlank(entity.getRoleCode())) {
             entity.setRoleCode(redisIdGenerator.generateBase32IdWithPrefix("role_"));
         }
