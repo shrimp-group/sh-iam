@@ -259,7 +259,7 @@ function handleLogin() {
         password: encrypt(loginForm.value.password),
         captchaCode: loginForm.value.captchaCode,
         captchaId: loginForm.value.captchaId
-      }).then((res) => {
+      }).then(async (res) => {
         if (res.data?.token) {
           setToken(res.data.token)
         }
