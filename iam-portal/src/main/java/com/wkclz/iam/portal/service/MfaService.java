@@ -1,5 +1,10 @@
 package com.wkclz.iam.portal.service;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import com.wkclz.core.exception.SystemException;
 import com.wkclz.core.exception.UserException;
 import com.wkclz.iam.common.entity.IamUserSecurity;
 import com.wkclz.iam.common.enums.SecurityType;
@@ -18,6 +23,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayOutputStream;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -41,6 +48,12 @@ public class MfaService {
     private static final String USED_STEP_KEY_PREFIX = "iam:totp:used:";
     /** 防重放键有效期（秒），覆盖 ±1 窗口的动态码生命周期 */
     private static final long USED_STEP_TTL_SECONDS = 90;
+    /** 绑定二维码边长（像素，正方形） */
+    private static final int QR_SIZE = 200;
+    /** 二维码图片格式 */
+    private static final String QR_IMAGE_FORMAT = "PNG";
+    /** 二维码 data URI 前缀 */
+    private static final String QR_DATA_PREFIX = "data:image/png;base64,";
 
     @Resource
     private IamPortalConfig config;
@@ -78,6 +91,7 @@ public class MfaService {
         MfaPrepareResp resp = new MfaPrepareResp();
         resp.setSecret(secret);
         resp.setOtpauthUri(otpauthUri);
+        resp.setQrCodeBase64(toQrCodeBase64(otpauthUri));
         return resp;
     }
 
@@ -185,6 +199,22 @@ public class MfaService {
      */
     protected long currentTimeMillis() {
         return System.currentTimeMillis();
+    }
+
+    /**
+     * otpauth URI 转二维码图片 Base64（PNG data URI，前端 img 直接可用）
+     */
+    private String toQrCodeBase64(String content) {
+        try {
+            BitMatrix matrix = new MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, QR_SIZE, QR_SIZE);
+            try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                MatrixToImageWriter.writeToStream(matrix, QR_IMAGE_FORMAT, out);
+                return QR_DATA_PREFIX + Base64.getEncoder().encodeToString(out.toByteArray());
+            }
+        } catch (Exception e) {
+            log.error("二维码生成失败: error={}", e.getMessage(), e);
+            throw SystemException.of("二维码生成失败");
+        }
     }
 
     /**

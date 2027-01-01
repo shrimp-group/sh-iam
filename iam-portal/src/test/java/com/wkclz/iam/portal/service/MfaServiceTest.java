@@ -101,7 +101,7 @@ class MfaServiceTest {
     class Prepare {
 
         @Test
-        @DisplayName("返回 Base32 密钥与 otpauth URI（issuer=sh-iam），密钥写入 Redis 5 分钟")
+        @DisplayName("返回 Base32 密钥与 otpauth URI（issuer=sh-iam）与二维码 Base64，密钥写入 Redis 5 分钟")
         void returnsSecretAndUriAndWritesPending() {
             when(redisTemplate.opsForValue()).thenReturn(valueOps);
 
@@ -112,6 +112,8 @@ class MfaServiceTest {
             assertTrue(resp.getOtpauthUri().startsWith("otpauth://totp/"));
             assertTrue(resp.getOtpauthUri().contains("issuer=sh-iam"));
             assertTrue(resp.getOtpauthUri().contains("secret=" + resp.getSecret()));
+            assertTrue(resp.getQrCodeBase64().startsWith("data:image/png;base64,"));
+            assertTrue(resp.getQrCodeBase64().length() > "data:image/png;base64,".length());
             verify(valueOps).set(eq("iam:totp:pending:" + USER_CODE), eq(resp.getSecret()),
                 eq(PENDING_TTL), eq(TimeUnit.MINUTES));
         }

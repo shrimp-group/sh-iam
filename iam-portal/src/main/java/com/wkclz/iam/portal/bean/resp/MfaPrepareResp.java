@@ -18,4 +18,7 @@ public class MfaPrepareResp {
     @Schema(description = "认证器扫码 URI")
     private String otpauthUri;
 
+    @Schema(description = "二维码图片 Base64（data:image/png;base64, 前缀，img 直接可用）")
+    private String qrCodeBase64;
+
 }

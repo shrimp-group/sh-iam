@@ -49,6 +49,12 @@
             <artifactId>guava</artifactId>
         </dependency>
 
+        <!-- TOTP 绑定二维码生成（版本由 sh-bom 统管） -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>javase</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
