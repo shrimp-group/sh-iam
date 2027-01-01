@@ -51,6 +51,18 @@ public final class TotpHelper {
     }
 
     /**
+     * 生成指定时间的 6 位 TOTP 码（测试与联调用；密钥非法抛 IllegalArgumentException）
+     */
+    public static String generateCode(String secret, long currentTimeMillis) {
+        if (secret == null || secret.isEmpty()) {
+            throw new IllegalArgumentException("secret is blank");
+        }
+        byte[] key = base32Decode(secret);
+        long step = currentTimeMillis / 1000L / STEP_SECONDS;
+        return totp(key, step);
+    }
+
+    /**
      * 以当前系统时间校验验证码：命中窗口内任一时间步即通过
      */
     public static boolean verify(String code, String secret) {

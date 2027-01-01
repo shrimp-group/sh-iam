@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wkclz.iam.portal.mapper.IamUserSecurityMapper">
+
+    <!-- 按用户编码与绑定类型查询未删除绑定 -->
+    <select id="selectByUserCodeAndType" resultType="com.wkclz.iam.common.entity.IamUserSecurity">
+        SELECT
+            id,
+            user_code,
+            security_type,
+            security_value,
+            sort,
+            remark,
+            version
+        FROM
+            iam_user_security
+        WHERE
+            user_code = #{userCode}
+            AND security_type = #{securityType}
+            AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 插入绑定 -->
+    <insert id="insert" parameterType="com.wkclz.iam.common.entity.IamUserSecurity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO iam_user_security (
+            user_code,
+            security_type,
+            security_value,
+            create_by,
+            update_by
+        ) VALUES (
+            #{userCode},
+            #{securityType},
+            #{securityValue},
+            #{createBy},
+            #{updateBy}
+        )
+    </insert>
+
+    <!-- 按 id 更新绑定值（乐观锁） -->
+    <update id="updateValue" parameterType="com.wkclz.iam.common.entity.IamUserSecurity">
+        UPDATE iam_user_security
+        SET
+            security_value = #{securityValue},
+            update_by = #{updateBy},
+            version = version + 1
+        WHERE
+            deleted = 0
+            AND id = #{id}
+            AND version = #{version}
+    </update>
+
+    <!-- 按用户编码与绑定类型逻辑删除 -->
+    <update id="deleteByUserCodeAndType">
+        UPDATE iam_user_security
+        SET
+            deleted = DATE_FORMAT(NOW(6), '%Y%m%d%H%i%s%m'),
+            update_by = #{updateBy},
+            version = version + 1
+        WHERE
+            user_code = #{userCode}
+            AND security_type = #{securityType}
+            AND deleted = 0
+    </update>
+
+</mapper>

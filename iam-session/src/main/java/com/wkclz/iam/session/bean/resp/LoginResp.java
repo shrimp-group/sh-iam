@@ -36,6 +36,9 @@ public class LoginResp implements Serializable {
     @Schema(description = "登录状态码 (0=成功)")
     private Integer loginStatus;
 
+    @Schema(description = "MFA 是否待验证（用户级已绑定 TOTP 时为 true，前端需先引导验证）")
+    private Boolean mfaRequired;
+
     @Schema(description = "登录信息")
     private String loginMessage;
 }

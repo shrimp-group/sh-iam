@@ -21,4 +21,7 @@ public class AppOptionResp {
     @Schema(description = "应用域名")
     private String domain;
 
+    @Schema(description = "MFA 验证方式（逗号分隔 MfaType 枚举名，空 = 不强制）")
+    private String mfaMethods;
+
 }

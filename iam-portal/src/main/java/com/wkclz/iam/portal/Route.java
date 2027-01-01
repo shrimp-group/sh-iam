@@ -38,6 +38,13 @@ public interface Route {
     String USER_LOGIN_RECORDS = "/user/login-records";
     String USER_OPERATE_RECORDS = "/user/operate-records";
 
+    // MFA 安全验证模块
+    String USER_MFA_STATUS = "/user/mfa/status";
+    String USER_MFA_TOTP_PREPARE = "/user/mfa/totp/prepare";
+    String USER_MFA_TOTP_BIND = "/user/mfa/totp/bind";
+    String USER_MFA_TOTP_UNBIND = "/user/mfa/totp/unbind";
+    String USER_MFA_VERIFY = "/user/mfa/verify";
+
     // 用户选择
     String USER_OPTIONS = "/user/options";
 

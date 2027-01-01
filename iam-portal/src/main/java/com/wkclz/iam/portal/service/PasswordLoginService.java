@@ -47,22 +47,23 @@ public class PasswordLoginService {
     private static final Logger log = LoggerFactory.getLogger(PasswordLoginService.class);
 
     @Autowired
-    private SessionManager sessionManager;
-    @Autowired
-    private IamPortalConfig iamPortalConfig;
-    @Autowired
-    private SsoLoginMapper ssoLoginMapper;
-    @Autowired
-    private SsoLoginRecordMapper ssoLoginRecordMapper;
-    @Autowired
-    private CredentialChecker credentialChecker;
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private MfaService mfaService;
     @Autowired
     private CaptchaService captchaService;
     @Autowired
+    private SessionManager sessionManager;
+    @Autowired
+    private SsoLoginMapper ssoLoginMapper;
+    @Autowired
+    private IamPortalConfig iamPortalConfig;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private CredentialChecker credentialChecker;
+    @Autowired
     private ApplicationEventPublisher eventPublisher;
-
+    @Autowired
+    private SsoLoginRecordMapper ssoLoginRecordMapper;
     /**
      * 密码登录。
      *
@@ -146,6 +147,7 @@ public class PasswordLoginService {
         resp.setNickname(userIdentity.getNickname());
         resp.setAvatar(userIdentity.getAvatar());
         resp.setGender(userIdentity.getGender());
+        resp.setMfaRequired(mfaService.isTotpBound(userIdentity.getUserCode()));
         return resp;
     }
 

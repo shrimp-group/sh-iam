@@ -41,6 +41,12 @@ public class IamPortalConfig {
     private List<String> superUsers;
 
     /**
+     * TOTP otpauth URI 的 issuer（认证器中展示的签发方）
+     */
+    @Value("${iam.portal.totp.issuer:SH-IAM}")
+    private String totpIssuer;
+
+    /**
      * super 用户判定：配置项 trim 后与 userCode 精确匹配（防御配置尾随空格导致的错判）
      */
     public boolean isSuperUser(String userCode) {
