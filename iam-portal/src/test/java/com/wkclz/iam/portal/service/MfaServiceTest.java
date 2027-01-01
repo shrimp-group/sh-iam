@@ -69,7 +69,7 @@ class MfaServiceTest {
     @Mock
     private PortalUserSecurityMapper mapper;
     @Mock
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
     @Mock
     private ValueOperations<String, String> valueOps;
     @Mock
@@ -91,7 +91,7 @@ class MfaServiceTest {
         config.setTotpIssuer("sh-iam");
         // Service 为 @Resource 字段注入，测试经反射装配（对齐主代码注入风格）
         ReflectionTestUtils.setField(service, "mapper", mapper);
-        ReflectionTestUtils.setField(service, "redisTemplate", redisTemplate);
+        ReflectionTestUtils.setField(service, "stringRedisTemplate", stringRedisTemplate);
         ReflectionTestUtils.setField(service, "sessionStore", sessionStore);
         ReflectionTestUtils.setField(service, "config", config);
     }
@@ -103,7 +103,7 @@ class MfaServiceTest {
         @Test
         @DisplayName("返回 Base32 密钥与 otpauth URI（issuer=sh-iam）与二维码 Base64，密钥写入 Redis 5 分钟")
         void returnsSecretAndUriAndWritesPending() {
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
 
             MfaPrepareResp resp = service.prepare(USER_CODE, "user@example.com");
 
@@ -126,7 +126,7 @@ class MfaServiceTest {
         @Test
         @DisplayName("待绑定密钥不存在或已过期 → 抛 UserException，不触达 DB")
         void pendingMissingRejected() {
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.get("iam:totp:pending:" + USER_CODE)).thenReturn(null);
 
             UserException ex = assertThrows(UserException.class,
@@ -138,7 +138,7 @@ class MfaServiceTest {
         @Test
         @DisplayName("动态码错误 → 抛 UserException，不写绑定")
         void wrongCodeRejected() {
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.get("iam:totp:pending:" + USER_CODE)).thenReturn(SECRET);
 
             UserException ex = assertThrows(UserException.class,
@@ -150,7 +150,7 @@ class MfaServiceTest {
         @Test
         @DisplayName("绑定成功（新绑定）→ insert 捕获实体、pending 删除、会话标记 mfaVerified=1")
         void bindSuccessInsertsAndMarksSession() {
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.get("iam:totp:pending:" + USER_CODE)).thenReturn(SECRET);
             when(mapper.selectByUserCodeAndType(USER_CODE, "TOTP")).thenReturn(null);
             when(sessionStore.get(Md5Tool.md5(TOKEN))).thenReturn(new Session());
@@ -164,7 +164,7 @@ class MfaServiceTest {
             assertEquals(SECRET, inserted.getSecurityValue());
             assertEquals(USER_CODE, inserted.getCreateBy());
             assertEquals(USER_CODE, inserted.getUpdateBy());
-            verify(redisTemplate).delete("iam:totp:pending:" + USER_CODE);
+            verify(stringRedisTemplate).delete("iam:totp:pending:" + USER_CODE);
             verify(sessionStore).updateMetadata(eq(Md5Tool.md5(TOKEN)), metadataCaptor.capture());
             assertEquals("1", metadataCaptor.getValue().get(SessionConstants.METADATA_MFA_VERIFIED));
         }
@@ -172,7 +172,7 @@ class MfaServiceTest {
         @Test
         @DisplayName("已有未删除绑定 → 走 updateValue 更新路径，不 insert")
         void bindUpdatesExistingRow() {
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.get("iam:totp:pending:" + USER_CODE)).thenReturn(SECRET);
             when(mapper.selectByUserCodeAndType(USER_CODE, "TOTP")).thenReturn(bound());
 
@@ -274,7 +274,7 @@ class MfaServiceTest {
         @DisplayName("验证成功 → 防重放键写入（usedKey 含 step=1）并标记会话 mfaVerified=1")
         void verifySuccessMarksSession() {
             when(mapper.selectByUserCodeAndType(USER_CODE, "TOTP")).thenReturn(bound());
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.setIfAbsent("iam:totp:used:" + USER_CODE + ":1", "1", USED_TTL, TimeUnit.SECONDS))
                 .thenReturn(true);
             when(sessionStore.get(Md5Tool.md5(TOKEN))).thenReturn(new Session());
@@ -289,7 +289,7 @@ class MfaServiceTest {
         @DisplayName("防重放：动态码已被使用 → 抛 UserException，不标记会话")
         void verifyReplayRejected() {
             when(mapper.selectByUserCodeAndType(USER_CODE, "TOTP")).thenReturn(bound());
-            when(redisTemplate.opsForValue()).thenReturn(valueOps);
+            when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
             when(valueOps.setIfAbsent(anyString(), anyString(), anyLong(), any(TimeUnit.class)))
                 .thenReturn(false);
 

@@ -48,7 +48,7 @@ public class SessionManager {
     @Autowired
     private IamSessionConfig iamSessionConfig;
     @Autowired
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
     @Autowired
     private ApplicationEventPublisher eventPublisher;
 
@@ -271,7 +271,7 @@ public class SessionManager {
     private void enforceMaxConcurrent(String subjectId, int maxConcurrent) {
         String indexKey = SessionStore.INDEX_PREFIX + subjectId;
 
-        Long evicted = redisTemplate.execute(
+        Long evicted = stringRedisTemplate.execute(
             evictScript,
             Collections.singletonList(indexKey),
             String.valueOf(maxConcurrent)

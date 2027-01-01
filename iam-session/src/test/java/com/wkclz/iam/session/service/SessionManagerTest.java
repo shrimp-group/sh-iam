@@ -38,7 +38,7 @@ class SessionManagerTest {
     @Mock
     private SessionStore sessionStore;
     @Mock
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
@@ -66,7 +66,7 @@ class SessionManagerTest {
         ReflectionTestUtils.setField(sessionManager, "tokenService", tokenService);
         ReflectionTestUtils.setField(sessionManager, "sessionStore", sessionStore);
         ReflectionTestUtils.setField(sessionManager, "iamSessionConfig", config);
-        ReflectionTestUtils.setField(sessionManager, "redisTemplate", redisTemplate);
+        ReflectionTestUtils.setField(sessionManager, "stringRedisTemplate", stringRedisTemplate);
         ReflectionTestUtils.setField(sessionManager, "eventPublisher", eventPublisher);
     }
 

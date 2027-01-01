@@ -38,7 +38,7 @@ public class CaptchaService {
     private static final String CHARACTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
     @Autowired
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
 
     public PictureCaptchaResp generate() {
         String captchaCode = generateCaptchaCode();
@@ -47,7 +47,7 @@ public class CaptchaService {
 
         // 存入 Redis，TTL 5min
         String redisKey = REDIS_KEY_PREFIX + captchaId;
-        redisTemplate.opsForValue().set(redisKey, captchaCode, CAPTCHA_TTL_MINUTES, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(redisKey, captchaCode, CAPTCHA_TTL_MINUTES, TimeUnit.MINUTES);
         log.debug("Captcha generated: captchaId={}", captchaId);
 
         return new PictureCaptchaResp(captchaId, base64Image);
@@ -59,7 +59,7 @@ public class CaptchaService {
         }
         String redisKey = REDIS_KEY_PREFIX + captchaId;
         // 原子 get-and-delete，实现一次性消费
-        String storedCode = redisTemplate.opsForValue().getAndDelete(redisKey);
+        String storedCode = stringRedisTemplate.opsForValue().getAndDelete(redisKey);
         if (storedCode == null) {
             log.debug("Captcha not found or already consumed: captchaId={}", captchaId);
             return false;

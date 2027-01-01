@@ -62,7 +62,7 @@ public class MfaService {
     @Resource
     private PortalUserSecurityMapper mapper;
     @Resource
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
 
     /**
      * 查询 MFA 验证状态：用户级 TOTP 绑定情况 + 当前会话验证标记。
@@ -87,7 +87,7 @@ public class MfaService {
         log.info("生成 TOTP 待绑定密钥: userCode={}", userCode);
         String secret = TotpHelper.generateSecret();
         String otpauthUri = TotpHelper.buildOtpauthUri(config.getTotpIssuer(), account, secret);
-        redisTemplate.opsForValue().set(PENDING_KEY_PREFIX + userCode, secret, PENDING_TTL_MINUTES, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(PENDING_KEY_PREFIX + userCode, secret, PENDING_TTL_MINUTES, TimeUnit.MINUTES);
         MfaPrepareResp resp = new MfaPrepareResp();
         resp.setSecret(secret);
         resp.setOtpauthUri(otpauthUri);
@@ -101,7 +101,7 @@ public class MfaService {
     public void bind(String userCode, String code, String token) {
         log.info("绑定 TOTP: userCode={}", userCode);
         String pendingKey = PENDING_KEY_PREFIX + userCode;
-        String pending = redisTemplate.opsForValue().get(pendingKey);
+        String pending = stringRedisTemplate.opsForValue().get(pendingKey);
         if (StringUtils.isBlank(pending)) {
             throw UserException.of("待绑定密钥不存在或已过期，请重新获取");
         }
@@ -122,7 +122,7 @@ public class MfaService {
             entity.setUpdateBy(userCode);
             mapper.insert(entity);
         }
-        redisTemplate.delete(pendingKey);
+        stringRedisTemplate.delete(pendingKey);
         markSessionVerified(token);
         log.info("绑定 TOTP 成功: userCode={}", userCode);
     }
@@ -163,7 +163,7 @@ public class MfaService {
         }
         // 防重放：同一时间步的动态码仅允许验证一次
         String usedKey = USED_STEP_KEY_PREFIX + userCode + ":" + step;
-        Boolean ok = redisTemplate.opsForValue().setIfAbsent(usedKey, "1", USED_STEP_TTL_SECONDS, TimeUnit.SECONDS);
+        Boolean ok = stringRedisTemplate.opsForValue().setIfAbsent(usedKey, "1", USED_STEP_TTL_SECONDS, TimeUnit.SECONDS);
         if (!Boolean.TRUE.equals(ok)) {
             throw UserException.of("动态码已被使用，请等待下一周期");
         }

@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 class PermissionChangePublisherTest {
 
     @Mock
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
     @Mock
     private HashOperations<String, Object, Object> hashOperations;
     @Mock
@@ -37,7 +37,7 @@ class PermissionChangePublisherTest {
 
     @BeforeEach
     void setUp() {
-        publisher = new PermissionChangePublisher(redisTemplate, config);
+        publisher = new PermissionChangePublisher(stringRedisTemplate, config);
     }
 
     @Test
@@ -45,27 +45,27 @@ class PermissionChangePublisherTest {
         when(config.getAuthChangeChannel()).thenReturn("iam:auth:change");
         publisher.onPermissionChange(PermissionChangeEvent.appChanged("appA"));
         // channel 使用配置值，JSON 载荷含类型与目标键
-        verify(redisTemplate).convertAndSend(eq("iam:auth:change"), contains("\"APP_STATIC\""));
-        verify(redisTemplate).convertAndSend(anyString(), contains("\"targetKey\":\"appA\""));
+        verify(stringRedisTemplate).convertAndSend(eq("iam:auth:change"), contains("\"APP_STATIC\""));
+        verify(stringRedisTemplate).convertAndSend(anyString(), contains("\"targetKey\":\"appA\""));
     }
 
     @Test
     void dualWritesChangeLogHashWithTtl() {
         when(config.getAuthChangeChannel()).thenReturn("iam:auth:change");
-        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+        when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
         publisher.onPermissionChange(PermissionChangeEvent.userChanged("user_1"));
         // Hash 双写：field=type:targetKey，value=指令 JSON
         verify(hashOperations).put(eq(PermissionChangePublisher.CHANGE_LOG_KEY),
             eq("USER:user_1"), contains("\"targetKey\":\"user_1\""));
         // 整表 TTL 7 天刷新
-        verify(redisTemplate).expire(PermissionChangePublisher.CHANGE_LOG_KEY, 7, TimeUnit.DAYS);
+        verify(stringRedisTemplate).expire(PermissionChangePublisher.CHANGE_LOG_KEY, 7, TimeUnit.DAYS);
     }
 
     @Test
     void publishErrorSwallowed() {
         when(config.getAuthChangeChannel()).thenReturn("iam:auth:change");
         doThrow(new RuntimeException("redis down"))
-            .when(redisTemplate).convertAndSend(anyString(), anyString());
+            .when(stringRedisTemplate).convertAndSend(anyString(), anyString());
         // 发布失败不向外抛（不阻断业务主流程）
         assertDoesNotThrow(() -> publisher.onPermissionChange(PermissionChangeEvent.appChanged("appA")));
     }

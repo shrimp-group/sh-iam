@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 class SessionStoreTest {
 
     @Mock
-    private StringRedisTemplate redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
     @Mock
     private HashOperations<String, Object, Object> hashOperations;
 
@@ -39,7 +39,7 @@ class SessionStoreTest {
 
     @BeforeEach
     void setUp() {
-        sessionStore = new SessionStore(redisTemplate);
+        sessionStore = new SessionStore(stringRedisTemplate);
     }
 
     private Session buildSession(String sessionId, String subjectId) {
@@ -61,7 +61,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("save 携带 metadata → putAll 的 fields 含 metadata 键且 JSON 反解后内容一致")
         void shouldPersistMetadataOnSave() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Session session = buildSession("sid_s1", "user_s1");
             session.addMetadata("mfaVerified", "1");
             session.addMetadata("role", "admin");
@@ -81,7 +81,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("save metadata 为空 map → fields 不含 metadata 键")
         void shouldNotPersistEmptyMetadata() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Session session = buildSession("sid_s2", "user_s2");
             session.setMetadata(new LinkedHashMap<>());
 
@@ -99,7 +99,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("get 存在 metadata 字段 → Session.metadata 正确还原（含多键值对）")
         void shouldRestoreMetadataOnGet() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Map<Object, Object> entries = new LinkedHashMap<>();
             entries.put("sessionId", "sid_g1");
             entries.put("subjectId", "user_g1");
@@ -119,7 +119,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("get 无 metadata 字段（旧会话兼容）→ metadata 为空 map，不抛异常")
         void shouldReturnEmptyMetadataWhenAbsent() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Map<Object, Object> entries = new LinkedHashMap<>();
             entries.put("sessionId", "sid_g2");
             entries.put("subjectId", "user_g2");
@@ -136,7 +136,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("get metadata 为损坏 JSON → 不抛异常，其余字段正常返回")
         void shouldNotThrowWhenMetadataCorrupted() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Map<Object, Object> entries = new LinkedHashMap<>();
             entries.put("sessionId", "sid_g3");
             entries.put("subjectId", "user_g3");
@@ -159,7 +159,7 @@ class SessionStoreTest {
         @Test
         @DisplayName("updateMetadata 正常调用 → HSET metadata 单字段")
         void shouldUpdateMetadata() {
-            when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+            when(stringRedisTemplate.opsForHash()).thenReturn(hashOperations);
             Map<String, String> metadata = new LinkedHashMap<>();
             metadata.put("mfaVerified", "1");
             metadata.put("role", "admin");
@@ -176,7 +176,7 @@ class SessionStoreTest {
             sessionStore.updateMetadata(null, Map.of("mfaVerified", "1"));
             sessionStore.updateMetadata("sid_u2", null);
 
-            verifyNoInteractions(redisTemplate, hashOperations);
+            verifyNoInteractions(stringRedisTemplate, hashOperations);
         }
     }
 
