@@ -61,16 +61,19 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 | `bean`      | `ApiRequestControl`               | API 请求控制配置模型（enable/mutex/rateLimit，含 parse 静态方法，管理端 Req/Resp 共用）                                                                                     |
 | `bean.auth` | `AppAuthResource`                 | 应用静态资源快照（roleCodes/menuMap/roleMenuMap/apiMap/menuApiMap/requestControls/apiFields，按键索引）                                                                     |
 | `bean.auth` | `AuthMenu/AuthApi/AuthApiField`   | 权限资源 lite 模型（AuthMenu 含 children 组树字段）                                                                                                                         |
+| `bean.auth` | `AuthApp`                         | 应用信息 lite 模型（appCode/appName/authType/mfaMethods，随 AppAuthResource 经 L1 缓存加载）                                                                                |
 | `bean.auth` | `PermissionChangeCommand`         | 权限变更指令（type/targetKey/timestamp，时间戳去重）                                                                                                                        |
+| `bean`      | `SessionConstants`                | 模块常量池（METADATA_MFA_VERIFIED="mfaVerified"/METADATA_MFA_VERIFIED_VALUE="1"，跨 iam-session/portal/admin 共用）                                                          |
 | `enums`     | `AuthType`                        | 认证方式枚举（PASSWORD/WECHAT_MINI/WECHAT_MP/LDAP/OAUTH）                                                                                                                   |
+| `enums`     | `MfaType`                         | MFA 验证方式枚举（TOTP/SMS 预留；共用枚举收敛于依赖链上游，应用级配置与验证分发共用）                                                                                        |
 | `enums`     | `DestroyReason`                   | 会话销毁原因枚举（6 个值）                                                                                                                                                  |
 | `enums`     | `AuthResourceType/AuthChangeType` | 权限缓存资源类型 / 权限变更类型（APP_STATIC/USER）                                                                                                                          |
 | `service`   | `SessionManager`                  | 会话管理器（@Component，createSession + Lua 并发控制）                                                                                                                      |
-| `service`   | `SessionStore`                    | 会话持久化（@Component，Redis Hash+ZSet）                                                                                                                                   |
+| `service`   | `SessionStore`                    | 会话持久化（@Component，Redis Hash+ZSet；metadata JSON 字段随会话持久化，updateMetadata 单字段 HSET 整覆盖）                                                                 |
 | `service`   | `TokenService`                    | JWT 令牌服务（@Service，HS256 签名，含 parseClaimsBestEffort 过期 token 尽力解析）                                                                                          |
 | `service`   | `RequestControlResolver`          | API 请求控制配置解析（enable 校验 + 默认值回落，@Component）                                                                                                                |
 | `service`   | `SlidingWindowRateLimiter`        | Redis ZSet 滑动窗口限流（Lua 原子操作，fail-open）                                                                                                                          |
-| `service`   | `AuthPermissionService`           | 权限计算服务（低频菜单树计算 + 高频按 URL 接口权限判断 L3 缓存 + isManagedApi，fail-open）                                                                                  |
+| `service`   | `AuthPermissionService`           | 权限计算服务（低频菜单树计算 + 高频按 URL 接口权限判断 L3 缓存 + isManagedApi + requireMfa，fail-open）                                                                      |
 | `cache`     | `AuthCacheManager`                | 权限缓存管理器（L1 应用静态 + L2 用户角色 + 指令时间戳去重 + matchRequestControl，状态映射表见类文档）                                                                      |
 | `cache`     | `AuthComputedCache`               | L3 按 URL 计算结果缓存（三层嵌套 Cache，URL 级 TTL + 用户级 idle，true/false 均缓存）                                                                                       |
 | `event`     | `PermissionChangeEvent`           | 权限变更领域事件（appChanged/userChanged 静态工厂）                                                                                                                         |
@@ -80,6 +83,7 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 | `filter`    | `SessionAuthFilter`               | 会话认证过滤器（无条件设置 appCode/tenantCode → best-effort 身份提取 → 准入判断（含 DB 白名单 write_flag=1 免登录放行），不做 clear）                                       |
 | `filter`    | `RequestRecordFilter`             | 请求日志采集过滤器（请求/响应信息采集 → 脱敏 → IdentityContext.clear() → SPI 异步持久化）                                                                                   |
 | `filter`    | `AuthPermissionFilter`            | 接口权限判断过滤器（@Order -3：本地白名单 ∪ DB 白名单（iam_api.write_flag=1）/无身份放行，ownerKey 分流=独立部署 app-code / 合并部署 __GLOBAL__，全量纳管校验，无权限 403） |
+| `filter`    | `MfaEnforceFilter`                | MFA 强制拦截过滤器（@Order -4，SessionAuthFilter 后 AuthPermissionFilter 前：独立部署应用 mfa_methods 含 TOTP 且会话未标记 mfaVerified → 403 请先完成 MFA 安全验证；放行链=总开关关闭/合并部署/白名单/无身份/应用未强制/已验证，判定与会话读取异常 fail-open） |
 | `filter`    | `TokenResolver`                   | Token 提取 SPI（Authorization: Bearer → token）                                                                                                                             |
 | `filter`    | `WhiteListMatcher`                | 白名单路径匹配 SPI（默认 /&#42;&#42;/public/&#42;&#42;；会话白名单；接口白名单见 AuthPermissionService.isApiWhiteListed，来源 iam_api.write_flag）                          |
 | `filter`    | `RequestControlFilter`            | 请求控制过滤器（配置来源 = AuthCacheManager.matchRequestControl，用户级互斥 RedisLock + 滑动窗口限流，拒绝 429）                                                            |
@@ -89,7 +93,7 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 | `spi`       | `NoOpAuthResourceFacade`          | AuthResourceFacade 空实现（始终注册兜底，返回空资源）                                                                                                                       |
 | `remote`    | `RemoteAuthResourceFacade`        | AuthResourceFacade 远程实现（@ConditionalOnProperty server-url + @Primary，auth-token 头 + hutool GET + R 解包，fail-fast）                                                 |
 | `remote`    | `AuthChangePoller`                | 权限变更轮询器（跨 Redis 主通道，@ConditionalOnProperty server-url + poll-interval-seconds>0，自持单线程调度，异常吞并）                                                    |
-| `config`    | `IamSessionConfig`                | iam-session 全局配置（secret-key / ttl / maxConcurrent / 请求控制默认值 / iam.auth.* 9 项）                                                                                 |
+| `config`    | `IamSessionConfig`                | iam-session 全局配置（secret-key / ttl / maxConcurrent / 请求控制默认值 / mfa-enforce-enabled / iam.auth.* 9 项）                                                           |
 | 根包        | `IamSessionAutoConfig`            | 自动配置（@AutoConfiguration + @ComponentScan）                                                                                                                             |
 
 > 依赖 sh-core（UserIdentity）、sh-redis（StringRedisTemplate）、sh-web。不依赖 iam-common，请求控制模型自持。认证方式无关，仅管理会话生命周期与请求控制。
@@ -102,8 +106,9 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 
 | 包        | 类                                                                                                                                                                                                                                                                           | 说明                        |
 |----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------|
-| `entity` | IamUser, IamRole, IamMenu, IamApi, IamApp, IamAccessKey, IamUserAuth, IamUserAuthPassword, IamUserPasswordHis, IamLoginRecord, IamRequestRecord, IamUserRole, IamRoleMenu, IamMenuApi, IamAccessKeyApi, IamRoleData, IamDataDimension, IamApiField, IamMenuField, IamTenant | 20 个实体，对应 20 张表           |
-| `dto`    | IamUserDto, IamRoleDto, IamMenuDto, ...                                                                                                                                                                                                                                     | 20 个 DTO，均继承对应 Entity     |
+| `entity` | IamUser, IamRole, IamMenu, IamApi, IamApp, IamAccessKey, IamUserAuth, IamUserAuthPassword, IamUserPasswordHis, IamLoginRecord, IamRequestRecord, IamUserRole, IamRoleMenu, IamMenuApi, IamAccessKeyApi, IamRoleData, IamDataDimension, IamApiField, IamMenuField, IamTenant, IamUserSecurity | 21 个实体，对应 21 张表（IamApp 含 mfaMethods 逗号串；IamUserSecurity 为通用安全绑定） |
+| `dto`    | IamUserDto, IamRoleDto, IamMenuDto, ...（含 IamUserSecurityDto）                                                                                                                                                                                                            | 21 个 DTO，均继承对应 Entity     |
+| `enums`  | SecurityType                                                                                                                                                                                                                                                                | 用户安全绑定类型枚举（TOTP，未来可扩展 IP_RANGE 等；MfaType 枚举在 iam-session）    |
 | `helper` | PasswordHelper, IpLocalCacheHelper                                                                                                                                                                                                                                          | 密码 MD5+salt 加密校验、IP 归属地缓存 |
 
 ### iam-sdk (`com.wkclz.iam.sdk`)
@@ -122,24 +127,26 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 
 | 包         | 类                                                                                                                                                                                                                                                                                                                         | 说明                                                                                        |
 |------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| `config`   | IamPortalConfig                                                                                                                                                                                                                                                                                                            | Portal 配置 (密码过期天数、RSA 公私钥、远程取数鉴权 token、super 用户判定)                  |
-| `bean.req` | AuthAppResourceReq, AuthUserRolesReq                                                                                                                                                                                                                                                                                       | 权限资源远程取数请求封装（@NotBlank + @Schema）                                             |
-| `bean.resp`| SsoAppInfoResp, PictureCaptchaResp, AppOptionResp(可访问应用选项)                                                                                                                                                                                                                                                          | 响应封装 (@Schema 描述)                                                                     |
-| `rest`     | LoginRest, CaptchaRest, RegisterRest, UserInfoRest, AuthResourceRest(权限资源远程取数 token 鉴权), PortalAppRest(门户应用入口)                                                                                                                                                                                             | 登录/验证码/注册/用户信息接口 (均使用 @Validated + @Tag + @Operation，参数校验通过注解实现) |
+| `config`   | IamPortalConfig                                                                                                                                                                                                                                                                                                            | Portal 配置 (密码过期天数、RSA 公私钥、远程取数鉴权 token、super 用户判定、totpIssuer)                  |
+| `bean.req` | AuthAppResourceReq, AuthUserRolesReq, MfaCodeReq(6位动态码)                                                                                                                                                                                                                                                                   | 请求封装（@NotBlank + @Schema）                                                   |
+| `bean.resp`| SsoAppInfoResp, PictureCaptchaResp, AppOptionResp(可访问应用选项, 含 mfaMethods), MfaStatusResp(totpBound/sessionVerified), MfaPrepareResp(secret/otpauthUri/qrCodeBase64)                                                                                                                                                       | 响应封装 (@Schema 描述)                                                          |
+| `helper`   | TotpHelper                                                                                                                                                                                                                                                                                                                 | TOTP 核心算法（RFC 6238 HMAC-SHA1/30s/6位/±1窗口：generateSecret/buildOtpauthUri/verifyStep 返回命中步长/generateCode） |
+| `rest`     | LoginRest, CaptchaRest, RegisterRest, UserInfoRest, AuthResourceRest(权限资源远程取数 token 鉴权), PortalAppRest(门户应用入口), MfaRest(MFA 状态/totp prepare/bind/unbind/verify 共 5 端点)                                                                                                                                                    | 登录/验证码/注册/用户信息/MFA 接口 (均使用 @Validated + @Tag + @Operation，参数校验通过注解实现)       |
 | `contract` | LocalSsoFacadeContract                                                                                                                                                                                                                                                                                                     | SSO 门面本地实现                                                                            |
-| `service`  | IamLoginService, IamSessionService, SsoResourceService(仅若依菜单树转换, 菜单计算已由 AuthPermissionService 承担), UsernameCacheService, IamRequestService, SsoAppService(登录页应用信息查询, 仅 appName/loginBgp), PortalAppService(当前用户可访问应用列表: TOKEN ∪ 生效角色应用, super 全量), RequestRecordHandlerImpl, LocalAuthResourceFacade(权限资源缓存 SPI 本地实现, 查询装配 AppAuthResource) | SSO 核心业务逻辑                                                                            |
-| `mapper`   | SsoLoginMapper, SsoLoginRecordMapper, SsoRequestRecordMapper, SsoAuthResourceMapper(权限资源缓存数据查询), SsoAppMapper(登录页应用信息 + 全部应用/用户生效角色应用编码)                                                                                                                                                     | SSO 数据访问                                                                                |
+| `service`  | IamLoginService, IamSessionService, SsoResourceService(仅若依菜单树转换, 菜单计算已由 AuthPermissionService 承担), UsernameCacheService, IamRequestService, SsoAppService(登录页应用信息查询, 仅 appName/loginBgp), PortalAppService(当前用户可访问应用列表: TOKEN ∪ 生效角色应用, super 全量), RequestRecordHandlerImpl, LocalAuthResourceFacade(权限资源缓存 SPI 本地实现, 查询装配 AppAuthResource), MfaService(TOTP 绑定/解绑/验证/防重放/清会话标记, 待绑定密钥 Redis TTL 5min, 二维码 ZXing 后端生成), PasswordLoginService(登录成功响应含 mfaRequired=用户级已绑定 TOTP) | SSO 核心业务逻辑与 MFA 验证                                                                    |
+| `mapper`   | SsoLoginMapper, SsoLoginRecordMapper, SsoRequestRecordMapper, SsoAuthResourceMapper(权限资源缓存数据查询, selectApp 含 mfa_methods), SsoAppMapper(登录页应用信息 + 全部应用/用户生效角色应用编码, selectAllApps 含 mfa_methods), IamUserSecurityMapper(用户安全绑定查询/插入/乐观锁更新/逻辑删除)                                                                              | SSO 数据访问                                                                                |
 | 根包       | IamPortalAutoConfig, Route                                                                                                                                                                                                                                                                                                 | 自动配置 + 路由常量接口 (前缀 `/iam-portal`)                                                |
 
 ### iam-admin (`com.wkclz.iam.admin`)
 
 | 包          | 类                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 说明                                                                                                                            |
 |-------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `rest`      | UserRest, RoleRest, MenuRest, AppRest, ApiRest, AccessKeyRest, AccessKeyApiRest, UserAuthRest, DataDimensionRest, RoleMenuRest, MenuApiRest, RoleDataRest, UserMenuRest, LoginRecordRest, RequestRecordRest, EntityFieldRest, MenuFieldRest, ApiFieldRest                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | REST 控制器 (均使用 @Validated + @Tag + @Operation，参数校验通过 Req 注解实现)                                                  |
-| `bean.req`  | UserPageReq, UserCreateReq, UserUpdateReq, UserRoleBindReq, RoleListReq, RoleCreateReq, RoleUpdateReq, RoleMenuSaveReq, RoleUserPageReq, RoleUserBindReq, RoleUserUnbindReq, RoleDataListReq, RoleDataBindReq, MenuListReq, MenuCreateReq, MenuUpdateReq, MenuApiBindReq, MenuApiListReq, MenuFieldBindReq, MenuFieldSaveReq, AppPageReq, AppCreateReq, AppUpdateReq, ApiPageReq, ApiCreateReq, ApiUpdateReq, ApiListReq, ApiPasteReq, ApiFieldCreateReq, ApiFieldUpdateReq, AccessKeyPageReq, AccessKeyCreateReq, AccessKeyUpdateReq, AccessKeyApiBindReq, UserAuthListReq, UserAuthCreateReq, UserAuthUpdateReq, UserAuthResetPasswordReq, DataDimPageReq, DataDimCreateReq, DataDimUpdateReq, UserMenuListReq, LoginRecordPageReq, RequestRecordPageReq | 请求参数封装 (继承 PageReq/UpdateReq/IdReq/RemoveReq 或 implements Serializable，使用 @NotBlank/@NotNull/@NotEmpty/@Valid 校验) |
-| `bean.resp` | UserResp, RoleResp, MenuResp, AppResp, ApiResp, ApiDetailResp, ApiBoundResp, MenuDetailResp, MenuApiResp, MenuRoleResp, MenuUserResp, AccessKeyResp, AccessKeyApiResp, UserAuthResp, DataDimResp, RoleDataResp, RoleBoundResp, RoleUserResp, UserRoleResp, UserMenuSourceResp, LoginRecordResp, RequestRecordResp, ApiFieldResp, MenuFieldResp, EntityFieldNode                                                                                                                                                                                                                                                                                                                                                                                            | 响应封装 (继承 EntityResp，使用 @Schema 描述)                                                                                   |
-| `service`   | IamUserService, IamRoleService(含角色树构建+子角色删除校验), IamMenuService(含路由路径校验+子菜单删除校验), IamUserMenuService, IamUserRoleService, ...（角色/菜单/API/用户角色等变更入口均发布 PermissionChangeEvent，驱动权限缓存清理）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 17+ Service                                                                                                                     |
-| `mapper`    | IamUserMapper, IamRoleMapper, ...                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 17 个 Mapper + XML                                                                                                              |
+| `rest`      | UserRest(含 userMfaReset 重置 MFA 绑定端点), RoleRest, MenuRest, AppRest(含 mfaMethods List↔逗号串映射), ApiRest, AccessKeyRest, AccessKeyApiRest, UserAuthRest, DataDimensionRest, RoleMenuRest, MenuApiRest, RoleDataRest, UserMenuRest, LoginRecordRest, RequestRecordRest, EntityFieldRest, MenuFieldRest, ApiFieldRest                                                                                                                                                                                                                                  | REST 控制器 (均使用 @Validated + @Tag + @Operation，参数校验通过 Req 注解实现)                                                  |
+| `bean.req`  | UserPageReq, UserCreateReq, UserUpdateReq, UserRoleBindReq, RoleListReq, RoleCreateReq, RoleUpdateReq, RoleMenuSaveReq, RoleUserPageReq, RoleUserBindReq, RoleUserUnbindReq, RoleDataListReq, RoleDataBindReq, MenuListReq, MenuCreateReq, MenuUpdateReq, MenuApiBindReq, MenuApiListReq, MenuFieldBindReq, MenuFieldSaveReq, AppPageReq, AppCreateReq(含 mfaMethods), AppUpdateReq(含 mfaMethods), ApiPageReq, ApiCreateReq, ApiUpdateReq, ApiListReq, ApiPasteReq, ApiFieldCreateReq, ApiFieldUpdateReq, AccessKeyPageReq, AccessKeyCreateReq, AccessKeyUpdateReq, AccessKeyApiBindReq, UserAuthListReq, UserAuthCreateReq, UserAuthUpdateReq, UserAuthResetPasswordReq, UserMfaResetReq, DataDimPageReq, DataDimCreateReq, DataDimUpdateReq, UserMenuListReq, LoginRecordPageReq, RequestRecordPageReq | 请求参数封装 (继承 PageReq/UpdateReq/IdReq/RemoveReq 或 implements Serializable，使用 @NotBlank/@NotNull/@NotEmpty/@Valid 校验) |
+| `bean.resp` | UserResp, RoleResp, MenuResp, AppResp(含 mfaMethods 列表), ApiResp, ApiDetailResp, ApiBoundResp, MenuDetailResp, MenuApiResp, MenuRoleResp, MenuUserResp, AccessKeyResp, AccessKeyApiResp, UserAuthResp, DataDimResp, RoleDataResp, RoleBoundResp, RoleUserResp, UserRoleResp, UserMenuSourceResp, LoginRecordResp, RequestRecordResp, ApiFieldResp, MenuFieldResp, EntityFieldNode                                                                                                                                                                                                                                                                                                                                                                                            | 响应封装 (继承 EntityResp，使用 @Schema 描述)                                                                                   |
+| `service`   | IamUserService, IamRoleService(含角色树构建+子角色删除校验), IamMenuService(含路由路径校验+子菜单删除校验), IamUserMenuService, IamUserRoleService, IamUserSecurityService(resetMfa 重置 MFA 绑定+复用 portal MfaService 清活跃会话标记), ...（角色/菜单/API/用户角色等变更入口均发布 PermissionChangeEvent，驱动权限缓存清理）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 18+ Service                                                                                                                     |
+| `mapper`    | IamUserMapper, IamRoleMapper, ..., IamUserSecurityMapper(用户安全绑定查询/逻辑删除)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 18 个 Mapper + XML                                                                                                               |
+| `bean`      | AdminConstants(模块常量池, MFA_METHODS_SEPARATOR)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 常量池                                                                                                                            |
 | `helper`    | EntityFieldAnalyzer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实体字段分析器 (字段树生成、API返回值实体类自动定位、方法参数推断实体类)                                                        |
 | `job`       | UserRoleExpireJobHandler                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 用户角色有效期定时任务 (XXL-Job + @Scheduled 双触发)                                                                            |
 | `init`      | RestfulScan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 启动时扫描 @Router 注解 → 同步 API 到数据库                                                                                     |
@@ -149,7 +156,7 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 
 | 路径                                          | 组件                   | 说明                                                 |
 |---------------------------------------------|----------------------|----------------------------------------------------|
-| `user/user/index.vue`                       | IamUser              | 用户管理主页面                                            |
+| `user/user/index.vue`                       | IamUser              | 用户管理主页面（操作列含重置 MFA 按钮，popconfirm 确认后调 `/user/mfa/reset`）   |
 | `user/user/components/edit.vue`             | IamUserEdit          | 用户新增/编辑弹窗（仅基本信息表单）                                 |
 | `user/user/components/detail.vue`           | IamUserDetail        | 用户详情弹窗（基本信息只读+角色管理+菜单来源Tab）                        |
 | `user/user/components/reset-password.vue`   | IamUserResetPassword | 重置密码弹窗                                             |
@@ -160,7 +167,7 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 | `user/role/components/menu-bind.vue`        | RoleMenuBind         | 角色菜单绑定弹窗                                           |
 | `system/menu/`                              | -                    | 菜单管理 (树形视图默认Tab, 路由地址按level缩进, 性能优化: shallowRef/防抖/重挂载展开, 列表视图懒加载) |
 | `system/api/`                               | -                    | API 管理                                             |
-| `system/app/`                               | -                    | 应用管理                                               |
+| `system/app/`                               | -                    | 应用管理（编辑弹窗含「MFA 验证」多选：TOTP 可选/SMS disabled 暂未实现，MFA_METHOD_OPTIONS 常量） |
 | `system/ak/`                                | -                    | 访问密钥管理                                             |
 | `components/AppOptions/`                    | AppSelect            | 应用选择公共组件                                           |
 
@@ -195,7 +202,10 @@ iam_user (用户)
   ├── iam_user_auth [userCode]              ── 认证方式 (PASSWORD/LDAP)
   │     └── iam_user_auth_password [userCode]  ── 密码凭据
   ├── iam_user_password_his [userCode]      ── 密码变更历史
+  ├── iam_user_security [userCode]          ── 用户安全绑定 (MFA TOTP 绑定, UNIQUE(user_code,security_type), 未来可扩展 IP_RANGE 等)
   └── iam_user_role [userCode]              ── 用户-角色关联 (含有效期 startTime/endTime, enableStatus)
+
+iam_app: mfa_methods (逗号分隔 MfaType 枚举名, 空=不强制, 应用级 MFA 配置)
 
 iam_role (角色)
   ├── iam_role_menu [roleCode]    ── 角色-菜单关联
@@ -217,6 +227,8 @@ iam_request_record ── 请求日志 (独立)
 | IamMenu      | appCode, parentCode, menuCode, menuName, menuType(MENU/BUTTON), routePath, component, buttonCode |
 | IamApi       | module, appCode, apiCode, apiMethod, apiUri, apiName, writeFlag, requestControl(JSON 请求控制配置)     |
 | IamUserAuth  | userCode, authType(PASSWORD/LDAP), authIdentifier, authStatus(0禁用/1启用)                           |
+| IamApp       | appCode, appName, domain, authType, mfaMethods(逗号分隔 MfaType 枚举名, 空=不强制)                          |
+| IamUserSecurity | userCode, securityType(SecurityType: TOTP), securityValue(TOTP 存 Base32 密钥)                   |
 | IamAccessKey | appCode, appId, accessKey, secretKey, enableStatus                                               |
 
 ---
@@ -285,10 +297,10 @@ iam_request_record ── 请求日志 (独立)
          9. 记录登录日志 + 更新登录信息
 ```
 
-### 鉴权流程 (过滤器链：RequestRecordFilter → SessionAuthFilter → AuthPermissionFilter → RequestControlFilter)
+### 鉴权流程 (过滤器链：RequestRecordFilter → SessionAuthFilter → MfaEnforceFilter → AuthPermissionFilter → RequestControlFilter)
 
 ```
-请求 → RequestRecordFilter → SessionAuthFilter → AuthPermissionFilter → RequestControlFilter:
+请求 → RequestRecordFilter → SessionAuthFilter → MfaEnforceFilter → AuthPermissionFilter → RequestControlFilter:
 
   RequestRecordFilter (-10)：包装请求/响应 → 采集日志 → finally 中 IdentityContext.clear()
   SessionAuthFilter (-5)：
@@ -299,6 +311,10 @@ iam_request_record ── 请求日志 (独立)
        - DB 白名单（iam_api.write_flag=1，经 L1 缓存）+ 无有效会话 → 免登录放行
        - 非白名单 + 无有效会话 → 401（JWT 过期 / 登出后 Redis 会话已删 均被拦截）
        - 非白名单 + 有效会话 → 放行
+  MfaEnforceFilter (-4)（独立部署形态生效，合并部署 __GLOBAL__ 不拦截）：
+    1. 总开关关闭（iam.session.mfa-enforce-enabled=false）/ 白名单 / 无身份 / 应用未强制（requireMfa=false）→ 放行
+    2. 应用 mfa_methods 含 TOTP 且会话 metadata 无 mfaVerified=1 → 403「请先完成 MFA 安全验证」
+    3. 强制判定与会话读取异常 fail-open 放行
   AuthPermissionFilter (-3)（鉴权基准 = 服务归属资源键 ownerKey，与调用方 header appCode 无关；基于三级权限缓存）：
     1. 本地白名单 ∪ DB 白名单（iam_api.write_flag=1）/ 无身份 → 放行
     2. ownerKey = iam.session.app-code 配置值（独立部署）/ __GLOBAL__（合并部署，L1 资源打平）
@@ -369,6 +385,7 @@ iam_request_record ── 请求日志 (独立)
 | `iam.login.private-key`           | RSA 私钥 (密码解密)                                                                         | -      |
 | `iam.login.public-key`            | RSA 公钥 (密码加密)                                                                         | -      |
 | `iam.portal.auth.token`           | 权限资源远程取数鉴权 token（与 iam.session.remote.auth-token 配对；密钥对方式后续重新设计） | -      |
+| `iam.portal.totp.issuer`          | TOTP otpauth URI 的 issuer（认证器中展示的签发方）                                | SH-IAM |
 
 ### iam-session 权限缓存配置 (`iam.auth.*`，位于 IamSessionConfig)
 
@@ -395,6 +412,15 @@ iam_request_record ── 请求日志 (独立)
 | `iam.request-control.mutex.timeout-seconds`     | 互斥锁超时时间（秒）                               | 30   |
 | `iam.request-control.rate-limit.window-seconds` | 限流滑动窗口（秒）                                | 60   |
 | `iam.request-control.rate-limit.max-requests`   | 窗口内最大请求数                                 | 100  |
+
+### MFA 二次验证配置
+
+两级模型：**应用级**（`iam_app.mfa_methods` 逗号分隔 MfaType 枚举名，`MfaEnforceFilter` 独立部署形态强制拦截未验证会话，优先级最高）+ **用户级**（`iam_user_security` 绑定 TOTP 即启用，登录响应 `mfaRequired=true` 引导验证）。验证通过在会话 metadata 标记 `mfaVerified=1`（随 SessionStore 持久化，重新登录归零）；绑定/解绑/管理员重置均同步清活跃会话标记。门户前端入口拦截（login redirect 域名匹配 + dashboard 应用入口）与 `/security/verify` 安全验证页（未绑定强制引导绑定）。
+
+| 配置                                        | 说明                                     | 默认值  |
+|--------------------------------------------|------------------------------------------|--------|
+| `iam.session.mfa-enforce-enabled`          | MFA 强制拦截总开关（过滤器放行链第一步）  | true   |
+| `iam.portal.totp.issuer`                   | TOTP otpauth URI 的 issuer               | SH-IAM |
 
 ### iam-admin 定时任务配置 (`iam.job.*`)
 
@@ -484,7 +510,7 @@ iam_request_record ── 请求日志 (独立)
 
 | 状态        | 数量 | 说明                      |
 |-------------|------|---------------------------|
-| ✅ 已完成   | 35   | 核心功能已实现            |
+| ✅ 已完成   | 36   | 核心功能已实现            |
 | ⚠️ 部分完成 | 12   | 存在差距，详见各故事说明  |
 | ❌ 未实现   | 1    | STORY-010 HTTP 安全过滤器 |
 
@@ -526,6 +552,7 @@ iam_request_record ── 请求日志 (独立)
 | STORY-022 | ✅ 请求日志持久化服务      | P1  | [STORY-022](docs/stories/STORY-022-request-record-persistence.md) |
 | STORY-023 | ✅ 用户名缓存服务        | P1  | [STORY-023](docs/stories/STORY-023-username-cache-service.md)     |
 | STORY-024 | ✅ SSO 配置与自动装配    | P0  | [STORY-024](docs/stories/STORY-024-sso-auto-config.md)            |
+| STORY-051 | ✅ MFA 与 TOTP 二次验证  | P1  | [STORY-051](docs/stories/SSO登录/051-MFA与TOTP二次验证.md)              |
 
 ### 管理后台模块 (iam-admin)
 
