@@ -1,7 +1,10 @@
 package com.wkclz.iam.session.service;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
 import com.wkclz.iam.session.bean.Session;
 import com.wkclz.iam.session.enums.AuthType;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -16,6 +19,7 @@ import java.util.Map;
  * <p>sessionId = MD5(token)，查找时对 token 做 MD5 定位 Redis Key。
  * 不设接口，仅有 Redis 一个实现。若未来需要其他后端，届时再抽象。</p>
  */
+@Slf4j
 @Component
 public class SessionStore {
 
@@ -56,6 +60,9 @@ public class SessionStore {
         fields.put("expireTime", String.valueOf(session.getExpireTime()));
         fields.put("redisExpireTime", String.valueOf(session.getRedisExpireTime()));
         fields.put("lastRenewalTime", String.valueOf(session.getLastRenewalTime()));
+        if (session.getMetadata() != null && !session.getMetadata().isEmpty()) {
+            fields.put("metadata", JSON.toJSONString(session.getMetadata()));
+        }
         redisTemplate.opsForHash().putAll(key, fields);
 
         // Pipeline: EXPIRE + ZADD 批量执行
@@ -98,6 +105,15 @@ public class SessionStore {
         session.setExpireTime(longVal(entries.get("expireTime")));
         session.setRedisExpireTime(longVal(entries.get("redisExpireTime")));
         session.setLastRenewalTime(longVal(entries.get("lastRenewalTime")));
+        String metadataJson = str(entries.get("metadata"));
+        if (metadataJson != null) {
+            try {
+                session.setMetadata(JSON.parseObject(metadataJson, new TypeReference<Map<String, String>>() {}));
+            } catch (Exception e) {
+                // metadata 数据损坏时保持其余字段可用
+                log.warn("session metadata parse failed, sessionId={}", sessionId, e);
+            }
+        }
         return session;
     }
 
@@ -171,6 +187,18 @@ public class SessionStore {
             connection.keyCommands().expire(key.getBytes(), ttlSeconds);
             return null;
         });
+    }
+
+    /**
+     * 更新会话扩展属性（整字段覆盖，调用方先 get 再改再传全量）。
+     * <p>Redis：HSET metadata 单字段。</p>
+     */
+    public void updateMetadata(String sessionId, Map<String, String> metadata) {
+        if (sessionId == null || metadata == null) {
+            return;
+        }
+        String key = KEY_PREFIX + sessionId;
+        redisTemplate.opsForHash().put(key, "metadata", JSON.toJSONString(metadata));
     }
 
     /**
