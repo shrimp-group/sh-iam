@@ -53,12 +53,15 @@
         <template #default="{row}">{{ parseTime(row.updateTime) }}</template>
       </el-table-column>
       <el-table-column label="更新人" prop="updateBy" width="120" v-if="columns.updateBy.visible"/>
-      <el-table-column fixed="right" width="170">
+      <el-table-column fixed="right" width="210">
         <template #header><table-setting v-model:columns="columns"/></template>
         <template #default="{row}">
           <el-button link type="primary" icon="View" @click="handleDetail(row)" title="详情"/>
           <el-button link type="primary" icon="Edit" @click="handleUpdate(row)" title="编辑"/>
           <el-button link type="warning" icon="Key" @click="handleResetPassword(row)" title="重置密码"/>
+          <el-popconfirm :title="'确认重置用户:' + row.username + ' 的 MFA 绑定? 重置后需重新绑定'" placement="top-end" @confirm="handleMfaReset(row)">
+            <template #reference><el-button link type="warning" icon="Lock" title="重置 MFA"/></template>
+          </el-popconfirm>
           <el-popconfirm :title="'确认删除用户:' + row.username + '?'" placement="top-end" @confirm="handleDelete(row)">
             <template #reference><el-button link type="danger" icon="Delete" title="删除"/></template>
           </el-popconfirm>
@@ -80,7 +83,7 @@
 </template>
 
 <script setup name="IamUser">
-import { userPage, userRemove} from "@/api/user/user";
+import { userPage, userRemove, userMfaReset} from "@/api/user/user";
 import Edit from "./components/edit"
 import Detail from "./components/detail"
 import ResetPassword from "./components/reset-password"
@@ -149,6 +152,13 @@ function handleUpdate(row) {
 }
 function handleResetPassword(row) {
   proxy.$refs["resetPwdRef"].init(row);
+}
+
+/** 重置 MFA 绑定按钮操作 */
+function handleMfaReset(row) {
+  userMfaReset({userCode: row.userCode}).then(res => {
+    proxy.$modal.msgSuccess("重置成功，用户需重新绑定");
+  });
 }
 
 /** 删除按钮操作 */

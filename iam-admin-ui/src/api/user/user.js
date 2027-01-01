@@ -29,3 +29,8 @@ export const userRemove = (data) => {
 export const userAuthResetPassword = (data) => {
   return request({url: '/iam-admin/user-auth/reset-password', method: 'post', data})
 }
+
+// 7. 用户 MFA-重置绑定
+export const userMfaReset = (data) => {
+  return request({url: '/iam-admin/user/mfa/reset', method: 'post', data})
+}

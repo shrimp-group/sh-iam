@@ -39,6 +39,12 @@
             <el-input v-model="form.loginBgp" placeholder="请输入登录页背景" />
             <form-tip html="应用登录页面的背景图片路径，支持相对路径或完整URL<br>例如：/assets/bg.jpg 或 https://example.com/bg.jpg"/>
           </el-form-item>
+          <el-form-item label="MFA 验证" prop="mfaMethods">
+            <el-select v-model="form.mfaMethods" multiple placeholder="请选择 MFA 验证方式（可多选）" style="width: 100%">
+              <el-option v-for="item in MFA_METHOD_OPTIONS" :key="item.value" :label="item.label" :value="item.value" :disabled="item.disabled"/>
+            </el-select>
+            <form-tip html="进入该应用前需先完成所选方式的安全验证（应用级配置，优先级高于用户级绑定）<br>SMS 暂未实现，仅预留"/>
+          </el-form-item>
         </el-col>
       </el-row>
 
@@ -59,6 +65,12 @@ defineExpose({init});
 const emit = defineEmits(["change"]);
 const { proxy } = getCurrentInstance();
 const { AUTH_TYPE } = proxy.useDict("AUTH_TYPE");
+
+// MFA 验证方式选项（MfaType 枚举名；SMS 暂未实现，仅预留展示）
+const MFA_METHOD_OPTIONS = [
+  {value: "TOTP", label: "TOTP 认证器", disabled: false},
+  {value: "SMS", label: "短信验证码（暂未实现）", disabled: true}
+];
 const open = ref(false);
 const title = ref("");
 const form = ref({});
@@ -108,6 +120,7 @@ function init(row) {
     title.value = "添加";
     form.value.sort = 99;
     form.value.authType = 'TOKEN_API';
+    form.value.mfaMethods = [];
   } else {
     appInfo({id: row.id}).then(res => {
       form.value = res.data;
