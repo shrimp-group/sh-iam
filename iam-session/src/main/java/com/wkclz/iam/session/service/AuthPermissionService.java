@@ -1,15 +1,18 @@
 package com.wkclz.iam.session.service;
 
 import com.wkclz.core.exception.SystemException;
+import com.wkclz.iam.session.bean.SessionConstants;
 import com.wkclz.iam.session.bean.auth.AppAuthResource;
 import com.wkclz.iam.session.bean.auth.AuthApi;
 import com.wkclz.iam.session.bean.auth.AuthApp;
 import com.wkclz.iam.session.bean.auth.AuthMenu;
 import com.wkclz.iam.session.cache.AuthCacheManager;
 import com.wkclz.iam.session.enums.AppAuthType;
+import com.wkclz.iam.session.enums.MfaType;
 import com.wkclz.iam.session.spi.AuthResourceFacade;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.AntPathMatcher;
 
@@ -139,6 +142,30 @@ public class AuthPermissionService {
         AppAuthResource res = manager.getAppResource(ownerKey);
         AuthApp app = res.getApp();
         return AppAuthType.of(app == null ? null : app.getAuthType()).requireApiPermission();
+    }
+
+    /**
+     * 判断应用是否强制 MFA 验证：独立部署应用 mfa_methods 配置含 TOTP 即强制；
+     * 合并部署（ownerKey=GLOBAL）不强制；应用缺失/未配置不强制；异常 fail-open 放行。
+     *
+     * @param ownerKey 鉴权资源键（应用编码或 GLOBAL）
+     * @return 强制返回 true
+     */
+    public boolean requireMfa(String ownerKey) {
+        if (AuthCacheManager.GLOBAL_KEY.equals(ownerKey)) {
+            return false;
+        }
+        try {
+            AppAuthResource res = manager.getAppResource(ownerKey);
+            AuthApp app = res.getApp();
+            if (app == null || StringUtils.isBlank(app.getMfaMethods())) {
+                return false;
+            }
+            return app.getMfaMethods().contains(MfaType.TOTP.name());
+        } catch (Exception e) {
+            log.error("MFA 强制判定异常，fail-open 放行: ownerKey={}", ownerKey, e);
+            return false;
+        }
     }
 
     /**

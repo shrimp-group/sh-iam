@@ -7,7 +7,8 @@
         SELECT
             app_code,
             app_name,
-            auth_type
+            auth_type,
+            mfa_methods
         FROM
             iam_app
         WHERE

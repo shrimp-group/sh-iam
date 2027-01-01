@@ -4,9 +4,11 @@ import com.wkclz.core.base.PageData;
 import com.wkclz.core.base.R;
 import com.wkclz.iam.admin.Route;
 import com.wkclz.iam.admin.bean.req.UserCreateReq;
+import com.wkclz.iam.admin.bean.req.UserMfaResetReq;
 import com.wkclz.iam.admin.bean.req.UserPageReq;
 import com.wkclz.iam.admin.bean.req.UserUpdateReq;
 import com.wkclz.iam.admin.bean.resp.UserResp;
+import com.wkclz.iam.admin.service.IamUserSecurityService;
 import com.wkclz.iam.admin.service.IamUserService;
 import com.wkclz.iam.common.dto.IamUserDto;
 import com.wkclz.iam.common.entity.IamUser;
@@ -28,6 +30,8 @@ public class UserRest {
 
     @Autowired
     protected IamUserService iamUserService;
+    @Autowired
+    protected IamUserSecurityService iamUserSecurityService;
 
     @GetMapping(Route.USER_PAGE)
     @Operation(summary = "用户分页查询")
@@ -74,6 +78,13 @@ public class UserRest {
                 iamUserService.remove(entity);
             }
         }
+        return R.ok();
+    }
+
+    @PostMapping(Route.USER_MFA_RESET)
+    @Operation(summary = "重置用户 MFA 绑定（重置后用户需重新绑定）")
+    public R<Void> userMfaReset(@Valid @RequestBody UserMfaResetReq req) {
+        iamUserSecurityService.resetMfa(req.getUserCode());
         return R.ok();
     }
 

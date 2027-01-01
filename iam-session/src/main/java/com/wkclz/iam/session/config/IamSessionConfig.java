@@ -94,6 +94,12 @@ public class IamSessionConfig {
     private String appCode;
 
     /**
+     * MFA 强制验证总开关：独立部署应用 mfa_methods 配置含 TOTP 时拦截未验证会话，默认 true
+     */
+    @Value("${iam.session.mfa-enforce-enabled:true}")
+    private Boolean mfaEnforceEnabled;
+
+    /**
      * L1 应用静态资源缓存最大应用数（容量 LRU），默认 100
      */
     @Value("${iam.auth.cache.static-max-apps:100}")

@@ -33,4 +33,10 @@ public class AuthApp {
      */
     @Schema(description = "鉴权类型：TOKEN-仅会话认证 / TOKEN_API-会话认证+接口权限")
     private String authType;
+
+    /**
+     * MFA 验证方式（逗号分隔枚举名，来源 iam_app.mfa_methods；空 = 不强制）
+     */
+    @Schema(description = "MFA 验证方式（逗号分隔枚举名，空 = 不强制）")
+    private String mfaMethods;
 }

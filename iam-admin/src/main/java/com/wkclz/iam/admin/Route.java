@@ -22,6 +22,10 @@ public interface Route {
     String USER_AUTH_REMOVE = "/user-auth/remove";
     String USER_AUTH_RESET_PASSWORD = "/user-auth/reset-password";
 
+
+    // 用户 MFA 安全绑定
+    String USER_MFA_RESET = "/user/mfa/reset";
+
     // 应用管理
     String APP_PAGE = "/app/page";
     String APP_INFO = "/app/info";
