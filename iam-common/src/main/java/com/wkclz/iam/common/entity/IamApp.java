@@ -54,6 +54,12 @@ public class IamApp extends BaseEntity {
     @Schema(description = "登录页背景")
     private String loginBgp;
 
+    /**
+     * MFA 验证方式（逗号分隔 MfaType 枚举名，空 = 不强制）
+     */
+    @Schema(description = "MFA 验证方式（逗号分隔 MfaType 枚举名，空 = 不强制）")
+    private String mfaMethods;
+
 
     public static IamApp copy(IamApp source, IamApp target) {
         if (target == null ) { target = new IamApp();}
@@ -65,6 +71,7 @@ public class IamApp extends BaseEntity {
         target.setAuthType(source.getAuthType());
         target.setAppIcon(source.getAppIcon());
         target.setLoginBgp(source.getLoginBgp());
+        target.setMfaMethods(source.getMfaMethods());
         target.setSort(source.getSort());
         target.setCreateTime(source.getCreateTime());
         target.setCreateBy(source.getCreateBy());
@@ -85,6 +92,7 @@ public class IamApp extends BaseEntity {
         if (source.getAuthType() != null) { target.setAuthType(source.getAuthType()); }
         if (source.getAppIcon() != null) { target.setAppIcon(source.getAppIcon()); }
         if (source.getLoginBgp() != null) { target.setLoginBgp(source.getLoginBgp()); }
+        if (source.getMfaMethods() != null) { target.setMfaMethods(source.getMfaMethods()); }
         if (source.getSort() != null) { target.setSort(source.getSort()); }
         if (source.getCreateTime() != null) { target.setCreateTime(source.getCreateTime()); }
         if (source.getCreateBy() != null) { target.setCreateBy(source.getCreateBy()); }
