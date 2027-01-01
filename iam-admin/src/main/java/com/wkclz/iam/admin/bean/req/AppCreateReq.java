@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 应用创建请求
@@ -36,6 +37,9 @@ public class AppCreateReq implements Serializable {
 
     @Schema(description = "登录页背景")
     private String loginBgp;
+
+    @Schema(description = "MFA 验证方式（MfaType 枚举名列表，空 = 不强制）")
+    private List<String> mfaMethods;
 
     @Schema(description = "备注")
     private String remark;
