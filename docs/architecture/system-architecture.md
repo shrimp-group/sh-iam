@@ -41,7 +41,7 @@ sh-iam 采用经典的分层架构设计，分为表现层、业务层、数据�
 │                    数据访问层                               │
 │              MyBatis Mapper + XML                          │
 │  ┌──────────────────────────────────────────────────────┐   │
-│  │  IamUserMapper  │  IamRoleMapper  │  SsoLoginMapper │   │
+│  │  IamUserMapper  │  IamRoleMapper  │PortalLoginMapper│   │
 │  │  IamMenuMapper  │  IamApiMapper   │  ...            │   │
 │  └──────────────────────────────────────────────────────┘   │
 └────────────────────────────┬────────────────────────────────┘

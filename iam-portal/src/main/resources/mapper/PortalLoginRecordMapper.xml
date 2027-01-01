@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.wkclz.iam.portal.mapper.SsoLoginRecordMapper">
+<mapper namespace="com.wkclz.iam.portal.mapper.PortalLoginRecordMapper">
 
     <insert id="insertLoginRecord" parameterType="com.wkclz.iam.common.entity.IamLoginRecord">
         INSERT INTO iam_login_record (

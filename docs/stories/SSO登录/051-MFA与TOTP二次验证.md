@@ -57,7 +57,7 @@
 | 会话元数据持久化                    | iam-session/.../service/SessionStore.java（metadata 持久化 + updateMetadata）             |
 | MFA 判定                      | iam-session/.../service/AuthPermissionService.java（requireMfa）                       |
 | TOTP 算法                     | iam-portal/src/main/java/com/wkclz/iam/portal/helper/TotpHelper.java                 |
-| MFA 服务与 REST                | iam-portal/.../service/MfaService.java、rest/MfaRest.java、mapper/IamUserSecurityMapper.java(+XML) |
+| MFA 服务与 REST                | iam-portal/.../service/MfaService.java、rest/MfaRest.java、mapper/PortalUserSecurityMapper.java(+XML) |
 | 登录响应扩展                      | iam-session/.../bean/resp/LoginResp.java、iam-portal/.../service/PasswordLoginService.java |
 | 管理端重置                       | iam-admin/.../service/IamUserSecurityService.java、rest/UserRest.java、mapper/IamUserSecurityMapper.java(+XML) |
 | 应用级配置透传                     | iam-admin/.../rest/AppRest.java、bean/req/AppCreateReq.java、AppUpdateReq.java、bean/resp/AppResp.java、bean/AdminConstants.java |

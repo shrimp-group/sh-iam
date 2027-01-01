@@ -5,7 +5,7 @@ import com.wkclz.iam.common.entity.IamUserSecurity;
 import com.wkclz.iam.portal.bean.resp.MfaPrepareResp;
 import com.wkclz.iam.portal.bean.resp.MfaStatusResp;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.IamUserSecurityMapper;
+import com.wkclz.iam.portal.mapper.PortalUserSecurityMapper;
 import com.wkclz.iam.session.bean.Session;
 import com.wkclz.iam.session.bean.SessionConstants;
 import com.wkclz.iam.session.service.SessionStore;
@@ -67,7 +67,7 @@ class MfaServiceTest {
     private static final long USED_TTL = 90L;
 
     @Mock
-    private IamUserSecurityMapper mapper;
+    private PortalUserSecurityMapper mapper;
     @Mock
     private StringRedisTemplate redisTemplate;
     @Mock

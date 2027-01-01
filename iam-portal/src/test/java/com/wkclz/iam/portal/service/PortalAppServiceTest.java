@@ -3,7 +3,7 @@ package com.wkclz.iam.portal.service;
 import com.wkclz.iam.common.entity.IamApp;
 import com.wkclz.iam.portal.bean.resp.AppOptionResp;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.SsoAppMapper;
+import com.wkclz.iam.portal.mapper.PortalAppMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 class PortalAppServiceTest {
 
     @Mock
-    private SsoAppMapper mapper;
+    private PortalAppMapper mapper;
 
     private PortalAppService service;
 
@@ -33,7 +33,7 @@ class PortalAppServiceTest {
     void setUp() {
         // Service 为 @Resource 字段注入，测试经反射装配（对齐主代码注入风格）
         service = new PortalAppService();
-        ReflectionTestUtils.setField(service, "ssoAppMapper", mapper);
+        ReflectionTestUtils.setField(service, "portalAppMapper", mapper);
         ReflectionTestUtils.setField(service, "config", new IamPortalConfig());
     }
 

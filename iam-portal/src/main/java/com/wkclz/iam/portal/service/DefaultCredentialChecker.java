@@ -3,7 +3,7 @@ package com.wkclz.iam.portal.service;
 import com.wkclz.core.identity.UserIdentity;
 import com.wkclz.iam.common.dto.IamUserAuthDto;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.SsoLoginMapper;
+import com.wkclz.iam.portal.mapper.PortalLoginMapper;
 import com.wkclz.iam.portal.spi.CredentialChecker;
 import com.wkclz.iam.portal.spi.PasswordEncoder;
 import org.slf4j.Logger;
@@ -25,7 +25,7 @@ public class DefaultCredentialChecker implements CredentialChecker {
     private static final Logger log = LoggerFactory.getLogger(DefaultCredentialChecker.class);
 
     @Autowired
-    private SsoLoginMapper ssoLoginMapper;
+    private PortalLoginMapper portalLoginMapper;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -34,7 +34,7 @@ public class DefaultCredentialChecker implements CredentialChecker {
     @Override
     public CredentialCheckResult check(String username, String rawPassword) {
         // 1. 查用户信息
-        IamUserAuthDto dto = ssoLoginMapper.getUserAuth4PasswordByUsername(username);
+        IamUserAuthDto dto = portalLoginMapper.getUserAuth4PasswordByUsername(username);
         if (dto == null) {
             log.warn("User not found: username={}", username);
             return CredentialCheckResult.fail(CredentialCheckResult.FailReason.USER_NOT_FOUND);
@@ -71,7 +71,7 @@ public class DefaultCredentialChecker implements CredentialChecker {
             if (pbkdf2.needsUpgrade(storedPassword)) {
                 String newPassword = passwordEncoder.encode(rawPassword, salt);
                 // 直接更新密码存储（salt 不变，仅升级 hash 格式）
-                ssoLoginMapper.updatePasswordByUserCode(buildPasswordEntity(dto.getUserCode(), newPassword, salt));
+                portalLoginMapper.updatePasswordByUserCode(buildPasswordEntity(dto.getUserCode(), newPassword, salt));
                 log.info("Password upgraded to PBKDF2 for user: {}", username);
             }
         }

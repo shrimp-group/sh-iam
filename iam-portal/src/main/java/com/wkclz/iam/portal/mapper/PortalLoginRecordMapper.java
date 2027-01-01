@@ -4,7 +4,7 @@ import com.wkclz.iam.common.entity.IamLoginRecord;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
-public interface SsoLoginRecordMapper {
+public interface PortalLoginRecordMapper {
 
 
     Integer insertLoginRecord(IamLoginRecord entity);

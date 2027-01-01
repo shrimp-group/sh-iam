@@ -21,8 +21,8 @@ import com.wkclz.iam.portal.config.IamPortalConfig;
 import com.wkclz.iam.portal.event.LoginEvent;
 import com.wkclz.iam.portal.event.LogoutEvent;
 import com.wkclz.iam.portal.event.PasswordChangedEvent;
-import com.wkclz.iam.portal.mapper.SsoLoginMapper;
-import com.wkclz.iam.portal.mapper.SsoLoginRecordMapper;
+import com.wkclz.iam.portal.mapper.PortalLoginMapper;
+import com.wkclz.iam.portal.mapper.PortalLoginRecordMapper;
 import com.wkclz.iam.portal.spi.CredentialChecker;
 import com.wkclz.iam.portal.spi.PasswordEncoder;
 import com.wkclz.tool.tools.Md5Tool;
@@ -53,7 +53,7 @@ public class PasswordLoginService {
     @Autowired
     private SessionManager sessionManager;
     @Autowired
-    private SsoLoginMapper ssoLoginMapper;
+    private PortalLoginMapper portalLoginMapper;
     @Autowired
     private IamPortalConfig iamPortalConfig;
     @Autowired
@@ -63,7 +63,7 @@ public class PasswordLoginService {
     @Autowired
     private ApplicationEventPublisher eventPublisher;
     @Autowired
-    private SsoLoginRecordMapper ssoLoginRecordMapper;
+    private PortalLoginRecordMapper portalLoginRecordMapper;
     /**
      * 密码登录。
      *
@@ -88,7 +88,7 @@ public class PasswordLoginService {
         IamLoginRecord param = new IamLoginRecord();
         param.setAuthIdentifier(username);
         param.setAuthType(AuthType.PASSWORD.name());
-        IamLoginRecord lastLoginIn1Hour = ssoLoginRecordMapper.getLastLoginIn1Hour(param);
+        IamLoginRecord lastLoginIn1Hour = portalLoginRecordMapper.getLastLoginIn1Hour(param);
         if (lastLoginIn1Hour != null && lastLoginIn1Hour.getLoginStatus() != 0
             && (StringUtils.isBlank(captchaCode) || StringUtils.isBlank(captchaId))) {
             log.info("用户 {} 1h 内有失败记录，需要验证码", username);
@@ -132,7 +132,7 @@ public class PasswordLoginService {
         userAuth.setUserCode(userIdentity.getUserCode());
         userAuth.setAuthIdentifier(username);
         userAuth.setLastLoginIp(clientIp);
-        ssoLoginMapper.updateUserLoginInfo(userAuth);
+        portalLoginMapper.updateUserLoginInfo(userAuth);
 
         // 发布登录成功事件
         eventPublisher.publishEvent(LoginEvent.success(username, userIdentity.getUserCode(), clientIp, userAgent, sessionResult.getToken()));
@@ -200,7 +200,7 @@ public class PasswordLoginService {
         }
 
         // 旧密码校验
-        IamUserAuthPassword currentPwd = ssoLoginMapper.getPasswordByUserCode(userCode);
+        IamUserAuthPassword currentPwd = portalLoginMapper.getPasswordByUserCode(userCode);
         if (currentPwd == null) {
             throw UserException.of("用户密码记录不存在");
         }
@@ -240,7 +240,7 @@ public class PasswordLoginService {
         }
 
         // 定位用户（防用户名枚举，与登录口径一致）
-        IamUserAuthDto dto = ssoLoginMapper.getUserAuth4PasswordByUsername(req.getUsername());
+        IamUserAuthDto dto = portalLoginMapper.getUserAuth4PasswordByUsername(req.getUsername());
         if (dto == null) {
             throw UserException.of("用户名或旧密码错误");
         }
@@ -256,7 +256,7 @@ public class PasswordLoginService {
         }
 
         // 乐观锁需要 version，DTO 不含，按 userCode 精确查询
-        IamUserAuthPassword currentPwd = ssoLoginMapper.getPasswordByUserCode(dto.getUserCode());
+        IamUserAuthPassword currentPwd = portalLoginMapper.getPasswordByUserCode(dto.getUserCode());
         if (currentPwd == null) {
             throw UserException.of("用户密码记录不存在");
         }
@@ -277,7 +277,7 @@ public class PasswordLoginService {
 
         // 历史密码检查（可配置，默认 5）
         int historySize = iamPortalConfig.getPasswordHistorySize() != null ? iamPortalConfig.getPasswordHistorySize() : 5;
-        List<IamUserPasswordHis> historyList = ssoLoginMapper.getPasswordHisByUserCode(userCode, historySize);
+        List<IamUserPasswordHis> historyList = portalLoginMapper.getPasswordHisByUserCode(userCode, historySize);
         for (IamUserPasswordHis his : historyList) {
             if (passwordEncoder.matches(newPassword, his.getSalt(), his.getPassword())) {
                 throw UserException.of("新密码不能与最近" + historySize + "次使用过的密码相同");
@@ -293,7 +293,7 @@ public class PasswordLoginService {
         updatePwd.setPassword(encryptedPassword);
         updatePwd.setSalt(newSalt);
         updatePwd.setVersion(currentPwd.getVersion());
-        ssoLoginMapper.updatePasswordByUserCode(updatePwd);
+        portalLoginMapper.updatePasswordByUserCode(updatePwd);
 
         // 记录密码变更历史
         IamUserPasswordHis his = new IamUserPasswordHis();
@@ -302,7 +302,7 @@ public class PasswordLoginService {
         his.setSalt(newSalt);
         his.setCreateBy(userCode);
         his.setUpdateBy(userCode);
-        ssoLoginMapper.insertPasswordHis(his);
+        portalLoginMapper.insertPasswordHis(his);
 
         // 全会话失效
         sessionManager.destroyAllSessions(userCode, DestroyReason.PASSWORD_CHANGED);

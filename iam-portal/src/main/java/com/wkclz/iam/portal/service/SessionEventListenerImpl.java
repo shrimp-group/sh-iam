@@ -9,7 +9,7 @@ import com.wkclz.iam.session.enums.LoginStatus;
 import com.wkclz.iam.session.event.SessionEvent;
 import com.wkclz.iam.session.event.SessionEventListener;
 import com.wkclz.iam.portal.event.LoginEvent;
-import com.wkclz.iam.portal.mapper.SsoLoginRecordMapper;
+import com.wkclz.iam.portal.mapper.PortalLoginRecordMapper;
 import com.wkclz.web.helper.IpHelper;
 import com.wkclz.web.helper.RequestHelper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +32,7 @@ public class SessionEventListenerImpl implements SessionEventListener {
     private static final Logger log = LoggerFactory.getLogger(SessionEventListenerImpl.class);
 
     @Autowired
-    private SsoLoginRecordMapper ssoLoginRecordMapper;
+    private PortalLoginRecordMapper portalLoginRecordMapper;
 
     // ========== SessionEvent 桥接（Spring Event → 接口方法） ==========
 
@@ -76,7 +76,7 @@ public class SessionEventListenerImpl implements SessionEventListener {
             loginLog.setCreateBy(loginLog.getUsername() != null ? loginLog.getUsername() : session.getSubjectId());
             loginLog.setUpdateBy(loginLog.getUsername() != null ? loginLog.getUsername() : session.getSubjectId());
 
-            ssoLoginRecordMapper.insertLoginRecord(loginLog);
+            portalLoginRecordMapper.insertLoginRecord(loginLog);
             log.info("登录日志记录成功: username={}, ip={}", loginLog.getUsername(), loginLog.getIpAddress());
         } catch (Exception e) {
             log.error("onCreated 审计日志写入失败: sessionId={}, error={}", session.getSessionId(), e.getMessage(), e);
@@ -104,7 +104,7 @@ public class SessionEventListenerImpl implements SessionEventListener {
             loginLog.setCreateBy(subjectId);
             loginLog.setUpdateBy(subjectId);
 
-            ssoLoginRecordMapper.insertLoginRecord(loginLog);
+            portalLoginRecordMapper.insertLoginRecord(loginLog);
             log.info("会话销毁日志记录: subjectId={}, reason={}", subjectId, reason);
         } catch (Exception e) {
             log.error("onDestroyed 审计日志写入失败: sessionId={}, subjectId={}, reason={}, error={}",
@@ -122,7 +122,7 @@ public class SessionEventListenerImpl implements SessionEventListener {
             loginLog.setCreateBy(subjectId);
             loginLog.setUpdateBy(subjectId);
 
-            ssoLoginRecordMapper.insertLoginRecord(loginLog);
+            portalLoginRecordMapper.insertLoginRecord(loginLog);
             log.info("会话过期日志记录: subjectId={}, sessionId={}", subjectId, masked(sessionId));
         } catch (Exception e) {
             log.error("onExpired 审计日志写入失败: sessionId={}, subjectId={}, error={}",
@@ -152,7 +152,7 @@ public class SessionEventListenerImpl implements SessionEventListener {
             loginLog.setCreateBy(event.getUsername());
             loginLog.setUpdateBy(event.getUsername());
 
-            ssoLoginRecordMapper.insertLoginRecord(loginLog);
+            portalLoginRecordMapper.insertLoginRecord(loginLog);
             log.info("登录失败日志记录: username={}, loginStatus={}, ip={}",
                 event.getUsername(), event.getLoginStatus(), event.getIp());
         } catch (Exception e) {

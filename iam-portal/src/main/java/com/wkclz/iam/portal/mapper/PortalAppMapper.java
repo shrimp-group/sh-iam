@@ -11,7 +11,7 @@ import java.util.List;
  * 登录页应用信息查询。
  */
 @Mapper
-public interface SsoAppMapper {
+public interface PortalAppMapper {
 
     /**
      * 按 appCode 查询应用名称与登录页背景图（仅返回这两个字段）。

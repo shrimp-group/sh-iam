@@ -5,7 +5,7 @@ import com.wkclz.iam.common.entity.IamApi;
 import com.wkclz.iam.common.entity.IamMenuApi;
 import com.wkclz.iam.common.entity.IamRoleMenu;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.SsoAuthResourceMapper;
+import com.wkclz.iam.portal.mapper.PortalAuthResourceMapper;
 import com.wkclz.iam.session.bean.ApiRequestControl;
 import com.wkclz.iam.session.bean.auth.*;
 import com.wkclz.iam.session.spi.AuthResourceFacade;
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  *
  * <p>以 {@code @Primary} 覆盖 iam-session 始终注册的 {@code NoOpAuthResourceFacade}
  * （装配模式：NoOp 始终注册，@Primary 覆盖，不使用 @ConditionalOnMissingBean）；
- * 将 {@link SsoAuthResourceMapper} 的 8 条按应用查询装配为 {@link AppAuthResource}（按键索引的静态快照）。</p>
+ * 将 {@link PortalAuthResourceMapper} 的 8 条按应用查询装配为 {@link AppAuthResource}（按键索引的静态快照）。</p>
  *
  * <p>查询异常直接向上抛出（RuntimeException），由缓存调用方 fail-open 处理；
  * 关系指向应用外/已删除 API 时跳过该关系并记 warn，不阻断整体加载。</p>
@@ -39,21 +39,21 @@ public class LocalAuthResourceFacade implements AuthResourceFacade {
     @Resource
     private IamPortalConfig config;
     @Resource
-    private SsoAuthResourceMapper ssoAuthResourceMapper;
+    private PortalAuthResourceMapper portalAuthResourceMapper;
 
     @Override
     public AppAuthResource loadAppResource(String appCode) {
         log.info("加载应用静态资源: appCode={}", appCode);
         try {
-            AuthApp app = ssoAuthResourceMapper.selectApp(appCode);
-            Set<String> roleCodes = ssoAuthResourceMapper.listAppRoles(appCode);
-            Set<String> publicRoleCodes = ssoAuthResourceMapper.listAppPublicRoleCodes(appCode);
-            List<AuthMenu> menus = ssoAuthResourceMapper.listAppMenus(appCode);
-            List<IamRoleMenu> roleMenus = ssoAuthResourceMapper.listRoleMenus(appCode);
-            List<AuthApi> apis = ssoAuthResourceMapper.listAppApis(appCode);
-            List<IamMenuApi> menuApis = ssoAuthResourceMapper.listMenuApis(appCode);
-            List<AuthApiField> apiFields = ssoAuthResourceMapper.listApiFields(appCode);
-            List<IamApi> controlApis = ssoAuthResourceMapper.listRequestControlApis(appCode);
+            AuthApp app = portalAuthResourceMapper.selectApp(appCode);
+            Set<String> roleCodes = portalAuthResourceMapper.listAppRoles(appCode);
+            Set<String> publicRoleCodes = portalAuthResourceMapper.listAppPublicRoleCodes(appCode);
+            List<AuthMenu> menus = portalAuthResourceMapper.listAppMenus(appCode);
+            List<IamRoleMenu> roleMenus = portalAuthResourceMapper.listRoleMenus(appCode);
+            List<AuthApi> apis = portalAuthResourceMapper.listAppApis(appCode);
+            List<IamMenuApi> menuApis = portalAuthResourceMapper.listMenuApis(appCode);
+            List<AuthApiField> apiFields = portalAuthResourceMapper.listApiFields(appCode);
+            List<IamApi> controlApis = portalAuthResourceMapper.listRequestControlApis(appCode);
 
             AppAuthResource resource = new AppAuthResource();
             resource.setAppCode(appCode);
@@ -186,7 +186,7 @@ public class LocalAuthResourceFacade implements AuthResourceFacade {
                 log.info("super 用户返回哨兵角色: userCode={}", userCode);
                 return List.of(AuthResourceFacade.SUPER_ROLE_CODE);
             }
-            List<String> roleCodes = ssoAuthResourceMapper.listUserActiveRoleCodes(userCode);
+            List<String> roleCodes = portalAuthResourceMapper.listUserActiveRoleCodes(userCode);
             // 剔除与哨兵同名的真实角色编码，确保 super 语义只来源于配置判断
             List<String> result = roleCodes == null ? new ArrayList<>() : roleCodes.stream().filter(code -> !AuthResourceFacade.SUPER_ROLE_CODE.equals(code)).toList();
             log.info("加载用户有效角色完成: userCode={}, roles={}", userCode, result.size());

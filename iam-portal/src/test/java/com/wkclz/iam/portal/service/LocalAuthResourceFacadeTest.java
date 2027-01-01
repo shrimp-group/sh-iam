@@ -4,7 +4,7 @@ import com.wkclz.iam.common.entity.IamApi;
 import com.wkclz.iam.common.entity.IamMenuApi;
 import com.wkclz.iam.common.entity.IamRoleMenu;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.SsoAuthResourceMapper;
+import com.wkclz.iam.portal.mapper.PortalAuthResourceMapper;
 import com.wkclz.iam.session.bean.auth.AppAuthResource;
 import com.wkclz.iam.session.bean.auth.AuthApi;
 import com.wkclz.iam.session.bean.auth.AuthApiField;
@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 class LocalAuthResourceFacadeTest {
 
     @Mock
-    private SsoAuthResourceMapper mapper;
+    private PortalAuthResourceMapper mapper;
 
     private LocalAuthResourceFacade facade;
 
@@ -47,7 +47,7 @@ class LocalAuthResourceFacadeTest {
     void setUp() {
         // Facade 为 @Resource 字段注入，测试经反射装配（对齐主代码注入风格）
         facade = new LocalAuthResourceFacade();
-        ReflectionTestUtils.setField(facade, "ssoAuthResourceMapper", mapper);
+        ReflectionTestUtils.setField(facade, "portalAuthResourceMapper", mapper);
         ReflectionTestUtils.setField(facade, "config", new IamPortalConfig());
     }
 

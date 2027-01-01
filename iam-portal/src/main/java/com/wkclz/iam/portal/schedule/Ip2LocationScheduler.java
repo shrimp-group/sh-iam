@@ -3,7 +3,7 @@ package com.wkclz.iam.portal.schedule;
 
 import com.wkclz.iam.common.entity.IamRequestRecord;
 import com.wkclz.iam.common.helper.IpLocalCacheHelper;
-import com.wkclz.iam.portal.mapper.SsoRequestRecordMapper;
+import com.wkclz.iam.portal.mapper.PortalRequestRecordMapper;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ public class Ip2LocationScheduler implements ApplicationRunner {
     private final AtomicBoolean running = new AtomicBoolean(true);
 
     @Resource
-    private SsoRequestRecordMapper ssoRequestRecordMapper;
+    private PortalRequestRecordMapper portalRequestRecordMapper;
 
     // 消化队列
     @Override
@@ -60,7 +60,7 @@ public class Ip2LocationScheduler implements ApplicationRunner {
                 }
 
                 location.setCreateTime(LocalDateTime.now().plusMonths(-1));
-                Integer count = ssoRequestRecordMapper.updateMostLocation(location);
+                Integer count = portalRequestRecordMapper.updateMostLocation(location);
                 log.info("remoteAddr 2 location --->, ip: {}, count : {} ", location.getRemoteAddr(), count);
 
                 // 更新 DB

@@ -12,7 +12,7 @@ import com.wkclz.iam.portal.bean.resp.MfaPrepareResp;
 import com.wkclz.iam.portal.bean.resp.MfaStatusResp;
 import com.wkclz.iam.portal.config.IamPortalConfig;
 import com.wkclz.iam.portal.helper.TotpHelper;
-import com.wkclz.iam.portal.mapper.IamUserSecurityMapper;
+import com.wkclz.iam.portal.mapper.PortalUserSecurityMapper;
 import com.wkclz.iam.session.bean.Session;
 import com.wkclz.iam.session.bean.SessionConstants;
 import com.wkclz.iam.session.service.SessionStore;
@@ -60,7 +60,7 @@ public class MfaService {
     @Resource
     private SessionStore sessionStore;
     @Resource
-    private IamUserSecurityMapper mapper;
+    private PortalUserSecurityMapper mapper;
     @Resource
     private StringRedisTemplate redisTemplate;
 

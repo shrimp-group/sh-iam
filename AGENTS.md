@@ -134,7 +134,7 @@ iam-portal-starter → iam-portal → iam-session → sh-core
 | `rest`     | LoginRest, CaptchaRest, RegisterRest, UserInfoRest, AuthResourceRest(权限资源远程取数 token 鉴权), PortalAppRest(门户应用入口), MfaRest(MFA 状态/totp prepare/bind/unbind/verify 共 5 端点)                                                                                                                                                    | 登录/验证码/注册/用户信息/MFA 接口 (均使用 @Validated + @Tag + @Operation，参数校验通过注解实现)       |
 | `contract` | LocalSsoFacadeContract                                                                                                                                                                                                                                                                                                     | SSO 门面本地实现                                                                            |
 | `service`  | IamLoginService, IamSessionService, SsoResourceService(仅若依菜单树转换, 菜单计算已由 AuthPermissionService 承担), UsernameCacheService, IamRequestService, SsoAppService(登录页应用信息查询, 仅 appName/loginBgp), PortalAppService(当前用户可访问应用列表: TOKEN ∪ 生效角色应用, super 全量), RequestRecordHandlerImpl, LocalAuthResourceFacade(权限资源缓存 SPI 本地实现, 查询装配 AppAuthResource), MfaService(TOTP 绑定/解绑/验证/防重放/清会话标记, 待绑定密钥 Redis TTL 5min, 二维码 ZXing 后端生成), PasswordLoginService(登录成功响应含 mfaRequired=用户级已绑定 TOTP) | SSO 核心业务逻辑与 MFA 验证                                                                    |
-| `mapper`   | SsoLoginMapper, SsoLoginRecordMapper, SsoRequestRecordMapper, SsoAuthResourceMapper(权限资源缓存数据查询, selectApp 含 mfa_methods), SsoAppMapper(登录页应用信息 + 全部应用/用户生效角色应用编码, selectAllApps 含 mfa_methods), IamUserSecurityMapper(用户安全绑定查询/插入/乐观锁更新/逻辑删除)                                                                              | SSO 数据访问                                                                                |
+| `mapper`   | PortalLoginMapper, PortalLoginRecordMapper, PortalRequestRecordMapper, PortalAuthResourceMapper(权限资源缓存数据查询, selectApp 含 mfa_methods), PortalAppMapper(登录页应用信息 + 全部应用/用户生效角色应用编码, selectAllApps 含 mfa_methods), PortalUserSecurityMapper(用户安全绑定查询/插入/乐观锁更新/逻辑删除)                                                                              | SSO 数据访问                                                                                |
 | 根包       | IamPortalAutoConfig, Route                                                                                                                                                                                                                                                                                                 | 自动配置 + 路由常量接口 (前缀 `/iam-portal`)                                                |
 
 ### iam-admin (`com.wkclz.iam.admin`)
@@ -289,7 +289,7 @@ iam_request_record ── 请求日志 (独立)
          1. RSA 解密前端密码
          2. 检查是否需要验证码 (1h 内失败次数)
          3. 验证码校验 (Redis)
-         4. SsoLoginMapper 跨三表 JOIN 查用户
+         4. PortalLoginMapper 跨三表 JOIN 查用户
          5. 用户不存在 / 禁用 / 锁定 → 返回对应状态（用户不存在对外与密码错误统一提示「用户名或密码错误」，登录审计记录仍如实）
          6. 密码校验: MD5(password + salt)
          7. 密码过期检查 (默认 180 天)

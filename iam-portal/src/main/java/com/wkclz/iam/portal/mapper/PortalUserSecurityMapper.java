@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
  * 用户安全绑定 Mapper（MFA TOTP 绑定）。
  */
 @Mapper
-public interface IamUserSecurityMapper {
+public interface PortalUserSecurityMapper {
 
     /**
      * 按用户编码与绑定类型查询未删除绑定。

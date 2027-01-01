@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 @Mapper
-public interface SsoLoginMapper {
+public interface PortalLoginMapper {
 
 
     // 用户名，获取密码方式登录的用户信息

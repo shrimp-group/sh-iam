@@ -5,7 +5,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.CacheStats;
 import com.google.common.cache.LoadingCache;
 import com.wkclz.iam.common.entity.IamUser;
-import com.wkclz.iam.portal.mapper.SsoLoginMapper;
+import com.wkclz.iam.portal.mapper.PortalLoginMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -57,7 +57,7 @@ public class UsernameCacheService {
     private final LoadingCache<String, Optional<String>> userCodeCache;
 
     @Autowired
-    private SsoLoginMapper ssoLoginMapper;
+    private PortalLoginMapper portalLoginMapper;
 
     public UsernameCacheService() {
 
@@ -68,7 +68,7 @@ public class UsernameCacheService {
              */
             @Override
             public Optional<String> load(String userCode) {
-                List<IamUser> users = ssoLoginMapper.batchGetNicknamesByUserCodes(Collections.singletonList(userCode));
+                List<IamUser> users = portalLoginMapper.batchGetNicknamesByUserCodes(Collections.singletonList(userCode));
                 if (users.isEmpty()) {
                     return Optional.empty();
                 }
@@ -79,7 +79,7 @@ public class UsernameCacheService {
              * 批量加载：一次性查询多个用户编码对应的昵称
              */
             public Map<? extends String, Optional<String>> loadAll(Set<? extends String> userCodes) {
-                List<IamUser> users = ssoLoginMapper.batchGetNicknamesByUserCodes(new ArrayList<>(userCodes));
+                List<IamUser> users = portalLoginMapper.batchGetNicknamesByUserCodes(new ArrayList<>(userCodes));
 
                 Map<String, Optional<String>> result = new LinkedHashMap<>();
                 for (String userCode : userCodes) {

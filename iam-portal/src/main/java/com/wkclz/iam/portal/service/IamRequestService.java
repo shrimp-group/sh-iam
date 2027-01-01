@@ -3,7 +3,7 @@ package com.wkclz.iam.portal.service;
 import com.wkclz.iam.common.entity.IamRequestRecord;
 import com.wkclz.iam.common.helper.IpLocalCacheHelper;
 import com.wkclz.iam.session.bean.RequestRecord;
-import com.wkclz.iam.portal.mapper.SsoRequestRecordMapper;
+import com.wkclz.iam.portal.mapper.PortalRequestRecordMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 public class IamRequestService {
 
     @Resource
-    private SsoRequestRecordMapper ssoRequestRecordMapper;
+    private PortalRequestRecordMapper portalRequestRecordMapper;
 
     public void insertRecord(RequestRecord record) {
         if (record == null) {
@@ -64,7 +64,7 @@ public class IamRequestService {
             iLog.setCreateBy(iLog.getUserCode());
             iLog.setUpdateBy(iLog.getUserCode());
         }
-        ssoRequestRecordMapper.insertRecord(iLog);
+        portalRequestRecordMapper.insertRecord(iLog);
     }
 
 }

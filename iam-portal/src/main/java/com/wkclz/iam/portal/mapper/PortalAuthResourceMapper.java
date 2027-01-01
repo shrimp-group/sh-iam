@@ -20,7 +20,7 @@ import java.util.Set;
  * 关联关系（listRoleMenus/listMenuApis）均返回纯关系实体，一对多关系由 facade 侧分组组装。</p>
  */
 @Mapper
-public interface SsoAuthResourceMapper {
+public interface PortalAuthResourceMapper {
 
     /**
      * 应用信息（authType 决定鉴权深度）

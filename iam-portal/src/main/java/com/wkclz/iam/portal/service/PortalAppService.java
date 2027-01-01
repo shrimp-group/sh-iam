@@ -3,7 +3,7 @@ package com.wkclz.iam.portal.service;
 import com.wkclz.iam.common.entity.IamApp;
 import com.wkclz.iam.portal.bean.resp.AppOptionResp;
 import com.wkclz.iam.portal.config.IamPortalConfig;
-import com.wkclz.iam.portal.mapper.SsoAppMapper;
+import com.wkclz.iam.portal.mapper.PortalAppMapper;
 import com.wkclz.tool.utils.BeanUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ public class PortalAppService {
     private static final String AUTH_TYPE_TOKEN = "TOKEN";
 
     @Resource
-    private SsoAppMapper ssoAppMapper;
+    private PortalAppMapper portalAppMapper;
     @Resource
     private IamPortalConfig config;
 
@@ -43,7 +43,7 @@ public class PortalAppService {
             if (StringUtils.isBlank(userCode)) {
                 return new ArrayList<>();
             }
-            List<IamApp> apps = ssoAppMapper.selectAllApps();
+            List<IamApp> apps = portalAppMapper.selectAllApps();
             // super 用户视为拥有全部应用可见权限；否则 TOKEN 应用恒展示 ∪ 用户有生效角色的应用
             Set<String> activeAppCodes = config.isSuperUser(userCode) ? null : activeAppCodes(userCode);
             List<IamApp> accessible = (apps == null ? new ArrayList<IamApp>() : apps).stream()
@@ -66,7 +66,7 @@ public class PortalAppService {
      * 用户有正在生效角色的应用编码（防御 null）
      */
     private Set<String> activeAppCodes(String userCode) {
-        List<String> appCodes = ssoAppMapper.selectUserActiveAppCodes(userCode);
+        List<String> appCodes = portalAppMapper.selectUserActiveAppCodes(userCode);
         return appCodes == null ? new LinkedHashSet<>() : new LinkedHashSet<>(appCodes);
     }
 }

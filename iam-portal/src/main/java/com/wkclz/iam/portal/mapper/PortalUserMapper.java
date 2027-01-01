@@ -12,7 +12,7 @@ import java.util.List;
  * @author shrimp
  */
 @Mapper
-public interface SsoUserMapper {
+public interface PortalUserMapper {
 
     List<UserSelectResp> getUserSelectPage(UserSelectReq req);
 

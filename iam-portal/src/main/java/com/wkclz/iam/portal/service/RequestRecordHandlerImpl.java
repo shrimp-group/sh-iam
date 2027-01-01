@@ -4,7 +4,7 @@ import com.wkclz.iam.common.entity.IamRequestRecord;
 import com.wkclz.iam.common.helper.IpLocalCacheHelper;
 import com.wkclz.iam.session.bean.RequestRecord;
 import com.wkclz.iam.session.spi.RequestRecordHandler;
-import com.wkclz.iam.portal.mapper.SsoRequestRecordMapper;
+import com.wkclz.iam.portal.mapper.PortalRequestRecordMapper;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +21,7 @@ public class RequestRecordHandlerImpl implements RequestRecordHandler {
     private static final Logger log = LoggerFactory.getLogger(RequestRecordHandlerImpl.class);
 
     @Resource
-    private SsoRequestRecordMapper ssoRequestRecordMapper;
+    private PortalRequestRecordMapper portalRequestRecordMapper;
 
     @Override
     public void handle(RequestRecord data) {
@@ -30,7 +30,7 @@ public class RequestRecordHandlerImpl implements RequestRecordHandler {
         }
         try {
             IamRequestRecord entity = mapToEntity(data);
-            ssoRequestRecordMapper.insertRecord(entity);
+            portalRequestRecordMapper.insertRecord(entity);
         } catch (Exception e) {
             log.warn("Failed to save request log: uri={}, error={}", data.getRequestUri(), e.getMessage());
         }
