@@ -246,9 +246,13 @@
 
 <script setup name="Index">
 import { ref, onMounted, markRaw } from 'vue'
+import { useRouter } from 'vue-router'
 import { User, Monitor, Bell, Document, Setting, Plus, Search, Upload, Menu, Grid } from '@element-plus/icons-vue'
 import { portalAppOptions, openAppWindow } from '@sh/ui-core/api/app'
+import { mfaStatus } from '@/api/mfa'
 import { runtimeEnv } from '../../../env.js'
+
+const router = useRouter()
 
 // 今天的日期
 const today = ref('')
@@ -310,9 +314,16 @@ const systemInfo = ref({
 // 应用入口列表
 const apps = ref([])
 
-// 应用跳转：当前应用不可点
+// 当前会话 MFA 验证状态（未验证时强制 MFA 应用入口拦截）
+const sessionVerified = ref(false)
+
+// 应用跳转：当前应用不可点；强制 MFA 应用未验证时先安全验证
 const handleAppClick = (app) => {
   if (app.appCode === runtimeEnv.appCode) return
+  if ((app.mfaMethods || '').includes('TOTP') && !sessionVerified.value) {
+    router.push({path: '/security/verify', query: {redirect: app.domain}})
+    return
+  }
   openAppWindow(app)
 }
 
@@ -342,6 +353,11 @@ onMounted(() => {
   // 应用入口列表（失败静默）
   portalAppOptions().then(res => {
     apps.value = res.data || []
+  }).catch(() => {})
+
+  // 会话 MFA 验证状态（失败静默，按未验证处理）
+  mfaStatus().then(res => {
+    sessionVerified.value = res.data.sessionVerified === true
   }).catch(() => {})
 })
 </script>

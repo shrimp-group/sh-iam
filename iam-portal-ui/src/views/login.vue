@@ -111,6 +111,7 @@ import { encrypt } from '@sh/ui-core/utils/jsencrypt'
 import { safeTarget } from '@sh/ui-core/utils/safe-target'
 import { runtimeEnv, envSuffix } from '../../env.js'
 import { captchaChart, portalLogin, portalAppInfo, resetPassword } from '@/api/portal'
+import { mfaStatus } from '@/api/mfa'
 import EyeBuddies from '@/components/eye-buddies.vue'
 
 const title = ref(runtimeEnv.title)
@@ -183,6 +184,34 @@ function leaveTo(target) {
   }
 }
 
+// redirect 为绝对地址且命中配置 TOTP 强制验证的应用域名、且当前会话未验证时返回 true（查询失败静默放行）
+async function isRedirectMfaEnforced() {
+  if (typeof redirect !== 'string' || !/^https?:\/\//i.test(redirect)) {
+    return false
+  }
+  try {
+    const [appRes, statusRes] = await Promise.all([portalAppOptions(), mfaStatus()])
+    const hostname = new URL(redirect).hostname
+    const enforced = (appRes.data || []).some(app => (app.mfaMethods || '').includes('TOTP')
+      && appHostname(app.domain) === hostname)
+    return enforced && statusRes.data?.sessionVerified !== true
+  } catch (e) {
+    return false
+  }
+}
+
+// 应用域名解析 hostname（兼容裸域名配置）
+function appHostname(domain) {
+  if (!domain) {
+    return ''
+  }
+  try {
+    return new URL(domain).hostname
+  } catch (e) {
+    return domain.trim().replace(/\/.*$/, '')
+  }
+}
+
 // 已持有登录态：直接回跳，避免重复登录
 if (getToken()) {
   leaveTo(safeTarget(redirect))
@@ -221,7 +250,7 @@ onMounted(() => {
 })
 
 function handleLogin() {
-  proxy.$refs.loginRef.validate(valid => {
+  proxy.$refs.loginRef.validate(async valid => {
     if (valid) {
       loading.value = true
       // 门户自持登录：RSA 加密密码调门户登录接口，token 写父域 Cookie（由包内 auth.js 承担）
@@ -247,6 +276,14 @@ function handleLogin() {
           // 登录失败（后端正常响应）：拉取验证码并展示
           getCode()
           return;
+        }
+        // 成功：用户级 MFA 要求（已绑定 TOTP）或 redirect 命中强制 MFA 应用且会话未验证 → 先安全验证再回跳
+        const mfaRequired = res.data?.mfaRequired === true
+        if (mfaRequired || (await isRedirectMfaEnforced())) {
+          setTimeout(() => {
+            router.replace({path: '/security/verify', query: redirect ? {redirect: redirect} : undefined})
+          }, 600)
+          return
         }
         // 成功，600ms后按 redirect 回跳（无 redirect 时回门户首页）
         setTimeout(() => {

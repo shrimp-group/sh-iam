@@ -11,36 +11,15 @@
       </el-descriptions>
 
       <div class="mfa-actions">
-         <el-button v-if="!state.bound" type="primary" @click="openBind">绑定 TOTP</el-button>
+         <el-button v-if="!state.bound" type="primary" @click="bindRef.open()">绑定 TOTP</el-button>
          <template v-else>
             <el-button type="primary" @click="openChange">更换绑定</el-button>
             <el-button type="danger" @click="openUnbind">解绑</el-button>
          </template>
       </div>
 
-      <!-- 绑定弹窗：扫码/密钥 + 动态码（换绑时在解绑旧密钥后自动进入） -->
-      <el-dialog v-model="bindDialog.visible" title="绑定 TOTP" width="420px" append-to-body>
-         <div class="mfa-bind-qrcode">
-            <img v-if="bindDialog.qrCodeBase64" :src="bindDialog.qrCodeBase64" alt="TOTP 二维码"/>
-            <div class="mfa-bind-tip">使用认证器 App（如 Google Authenticator）扫码，或手动输入密钥</div>
-         </div>
-         <el-form label-width="80px">
-            <el-form-item label="密钥">
-               <el-input v-model="bindDialog.secret" readonly>
-                  <template #append>
-                     <el-button @click="copySecret">复制</el-button>
-                  </template>
-               </el-input>
-            </el-form-item>
-            <el-form-item label="动态码">
-               <el-input v-model="bindDialog.code" placeholder="请输入认证器 6 位动态码" maxlength="6"/>
-            </el-form-item>
-         </el-form>
-         <template #footer>
-            <el-button type="primary" @click="submitBind">确认绑定</el-button>
-            <el-button @click="bindDialog.visible = false">取 消</el-button>
-         </template>
-      </el-dialog>
+      <!-- 绑定弹窗（共用组件，绑定即完成当前会话验证） -->
+      <totp-bind-dialog ref="bindRef" @bound="refreshStatus"/>
 
       <!-- 解绑弹窗：验证旧动态码（更换绑定时解绑成功后自动进入绑定弹窗） -->
       <el-dialog v-model="unbindDialog.visible" :title="unbindDialog.mode === 'change' ? '更换绑定 - 验证旧动态码' : '解绑 TOTP'"
@@ -59,21 +38,16 @@
 </template>
 
 <script setup>
-import {mfaStatus, totpPrepare, totpBind, totpUnbind} from "@/api/mfa"
+import {mfaStatus, totpUnbind} from "@/api/mfa"
+import TotpBindDialog from "@/views/security/components/totp-bind-dialog.vue"
 
 const { proxy } = getCurrentInstance()
+
+const bindRef = ref()
 
 const state = reactive({
    bound: false,
    verified: false
-})
-
-const bindDialog = reactive({
-   visible: false,
-   secret: "",
-   otpauthUri: "",
-   qrCodeBase64: "",
-   code: ""
 })
 
 const unbindDialog = reactive({
@@ -89,31 +63,7 @@ function refreshStatus() {
    })
 }
 
-/** 打开绑定弹窗：获取待绑定密钥（二维码由后端生成 base64 返回） */
-function openBind() {
-   totpPrepare().then(res => {
-      bindDialog.secret = res.data.secret
-      bindDialog.otpauthUri = res.data.otpauthUri
-      bindDialog.qrCodeBase64 = res.data.qrCodeBase64
-      bindDialog.code = ""
-      bindDialog.visible = true
-   })
-}
-
-/** 确认绑定（绑定即完成当前会话验证） */
-function submitBind() {
-   if (!bindDialog.code || bindDialog.code.length !== 6) {
-      proxy.$modal.msgError("请输入 6 位动态码")
-      return
-   }
-   totpBind({code: bindDialog.code}).then(() => {
-      bindDialog.visible = false
-      proxy.$modal.msgSuccess("绑定成功")
-      refreshStatus()
-   })
-}
-
-/** 打开解绑弹窗（mode=change 时解绑成功后自动进入新密钥绑定） */
+/** 打开解绑弹窗（mode=change 时解绑成功后自动进入绑定弹窗） */
 function openUnbind() {
    unbindDialog.mode = "unbind"
    unbindDialog.code = ""
@@ -136,19 +86,11 @@ function submitUnbind() {
       unbindDialog.visible = false
       if (unbindDialog.mode === "change") {
          proxy.$modal.msgSuccess("旧密钥已解绑，请绑定新密钥")
-         openBind()
+         bindRef.value.open()
       } else {
          proxy.$modal.msgSuccess("解绑成功")
          refreshStatus()
       }
-   })
-}
-
-function copySecret() {
-   navigator.clipboard.writeText(bindDialog.secret).then(() => {
-      proxy.$modal.msgSuccess("密钥已复制")
-   }).catch(() => {
-      proxy.$modal.msgError("复制失败，请手动选择复制")
    })
 }
 
@@ -169,20 +111,5 @@ onMounted(() => {
 
 .mfa-actions {
    margin-top: 16px;
-}
-
-.mfa-bind-qrcode {
-   text-align: center;
-
-   img {
-      width: 200px;
-      height: 200px;
-   }
-
-   .mfa-bind-tip {
-      margin-top: 8px;
-      font-size: 12px;
-      color: #909399;
-   }
 }
 </style>

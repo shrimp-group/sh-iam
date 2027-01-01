@@ -65,6 +65,13 @@ export const constantRoutes = [
     ]
   },
   {
+    // 安全验证页：进入强制 MFA 应用前的二次验证（需登录态，不进白名单；未绑定强制引导绑定）
+    path: '/security/verify',
+    component: () => import('@/views/security/verify.vue'),
+    name: 'SecurityVerify',
+    hidden: true
+  },
+  {
     // 401/404 兜底页面组件统一由 @sh/ui-core 承载（components/error）
     path: '/:pathMatch(.*)*',
     component: () => import('@sh/ui-core/components/error/404.vue.js'),
